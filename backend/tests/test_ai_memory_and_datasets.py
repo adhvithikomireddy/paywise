@@ -165,5 +165,8 @@ def test_docile_annotation_normalization(tmp_path: Path) -> None:
 def test_hindsight_live_connection() -> None:
     """Live Hindsight smoke check when real credentials and RUN_LIVE_TESTS=1 are set."""
     mgr = HindsightMemoryManager()
-    health = mgr.check_health()
-    assert health.status == "healthy"
+    try:
+        health = mgr.check_health()
+        assert health.status == "healthy"
+    finally:
+        mgr.close()

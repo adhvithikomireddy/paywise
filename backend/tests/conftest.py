@@ -3,7 +3,10 @@
 from pathlib import Path
 from typing import Generator
 
+from dotenv import load_dotenv
 import pytest
+
+load_dotenv()
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
@@ -46,6 +49,10 @@ def client(db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     upload_dir = tmp_path / "uploads"
     upload_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("UPLOAD_DIR", str(upload_dir))
+    # Keep FastAPI TestClient unit tests isolated from developer .env credentials.
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    monkeypatch.setenv("HINDSIGHT_ENABLED", "false")
+    monkeypatch.setenv("HINDSIGHT_API_KEY", "")
 
     from app.config import get_settings
 

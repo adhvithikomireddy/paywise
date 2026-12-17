@@ -31,7 +31,7 @@ class Settings(BaseSettings):
 
     # Groq AI
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
     groq_timeout_seconds: float = 20.0
     groq_max_retries: int = 2
 

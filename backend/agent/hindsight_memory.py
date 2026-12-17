@@ -311,14 +311,19 @@ class HindsightMemoryManager:
         budget: str = "mid",
     ) -> list[MemoryItem]:
         client = self._get_client()
-        resp = client.recall(
-            bank_id=bank_id,
-            query=query,
-            tags=tags,
-            tags_match=tags_match,
-            budget=budget,
-            max_tokens=2048,
-        )
+        try:
+            resp = client.recall(
+                bank_id=bank_id,
+                query=query,
+                tags=tags,
+                tags_match=tags_match,
+                budget=budget,
+                max_tokens=2048,
+            )
+        except Exception as exc:
+            if type(exc).__name__ == "NotFoundException" or getattr(exc, "status", None) == 404:
+                return []
+            raise
         results = getattr(resp, "results", None) or []
         items: list[MemoryItem] = []
         for item in results:
@@ -540,6 +545,17 @@ class HindsightMemoryManager:
                 memory_retrieved=False,
                 memory_error=f"Unexpected Hindsight failure: {redact_secrets(str(exc))}",
             )
+
+    def close(self) -> None:
+        """Close the underlying Hindsight HTTP session cleanly."""
+        if self._client is not None:
+            close_fn = getattr(self._client, "close", None)
+            if callable(close_fn):
+                try:
+                    close_fn()
+                except Exception:
+                    pass
+            self._client = None
 
     def check_health(self) -> ComponentHealth:
         """Check Hindsight configuration and connectivity via get_version()."""

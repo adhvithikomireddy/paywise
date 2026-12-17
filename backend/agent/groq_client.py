@@ -91,16 +91,6 @@ class GroqInvoiceAnalyzer:
         return self._client
 
     def _build_response_format(self) -> dict[str, Any]:
-        if _supports_strict_json_schema(self.settings.groq_model):
-            schema = GroqAnalysisOutput.model_json_schema()
-            return {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "GroqAnalysisOutput",
-                    "strict": True,
-                    "schema": schema,
-                },
-            }
         return {"type": "json_object"}
 
     def analyze(

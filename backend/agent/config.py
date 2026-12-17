@@ -63,7 +63,7 @@ class AgentSettings(BaseSettings):
 
     # Groq LLM configuration
     groq_api_key: Optional[str] = Field(default=None, alias="GROQ_API_KEY")
-    groq_model: str = Field(default="llama-3.3-70b-versatile", alias="GROQ_MODEL")
+    groq_model: str = Field(default="openai/gpt-oss-120b", alias="GROQ_MODEL")
     groq_timeout_seconds: float = Field(default=25.0, alias="GROQ_TIMEOUT_SECONDS")
     groq_max_retries: int = Field(default=3, alias="GROQ_MAX_RETRIES")
 

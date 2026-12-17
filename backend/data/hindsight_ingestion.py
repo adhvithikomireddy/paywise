@@ -76,8 +76,10 @@ def ingest_bpi_2019_to_hindsight(
     tenant_id: str = "default",
     manifest_path: str | Path = "data/.bpi_ingestion_manifest.json",
     max_records: Optional[int] = None,
+    max_vendors: Optional[int] = None,
     target_mode: Literal["agent", "app", "both"] = "agent",
     seed_policies: bool = False,
+    verbose: bool = False,
 ) -> DatasetIngestionReport:
     """Load, inspect, normalize, and idempotently ingest BPI 2019 data into Hindsight."""
     path = Path(file_path)
@@ -90,6 +92,10 @@ def ingest_bpi_2019_to_hindsight(
         raise ValueError(f"Unsupported BPI 2019 file format '{suffix}'. Expected .csv or .xes.")
 
     cases, vendor_summaries = normalize_bpi_events(events)
+    if max_vendors is not None:
+        vendor_summaries = vendor_summaries[:max_vendors]
+
+    owns_mgr = memory_manager is None
     mgr = memory_manager or HindsightMemoryManager()
     manifest_file = Path(manifest_path)
     ingested_ids = _load_manifest(manifest_file)
@@ -102,78 +108,91 @@ def ingest_bpi_2019_to_hindsight(
 
         app_hs_service = HindsightService(get_app_settings())
         if seed_policies:
+            if verbose:
+                print("Seeding default company AP policies into Hindsight...", flush=True)
             results = app_hs_service.seed_default_company_policies()
             policies_seeded = sum(1 for r in results if r.success)
 
     ingested_count = 0
     skipped_count = 0
     errors: list[str] = []
+    total_vendors = len(vendor_summaries)
 
-    for summary in vendor_summaries:
-        doc_id = build_document_id(
-            "bpi2019",
-            tenant_id,
-            target_mode,
-            summary.vendor_id or summary.vendor_display_name,
-            str(summary.po_item_count),
-            summary.earliest_timestamp or "",
-            summary.latest_timestamp or "",
-        )
-        if doc_id in ingested_ids:
-            skipped_count += 1
-            continue
+    try:
+        for idx, summary in enumerate(vendor_summaries, start=1):
+            doc_id = build_document_id(
+                "bpi2019",
+                tenant_id,
+                target_mode,
+                summary.vendor_id or summary.vendor_display_name,
+                str(summary.po_item_count),
+                summary.earliest_timestamp or "",
+                summary.latest_timestamp or "",
+            )
+            if doc_id in ingested_ids:
+                skipped_count += 1
+                continue
 
-        content = _format_vendor_summary_text(summary)
-        meta: dict[str, str] = {
-            "po_item_count": str(summary.po_item_count),
-            "invoice_receipt_count": str(summary.cases_with_invoice_receipt),
-            "invoice_clearance_count": str(summary.cases_with_invoice_clearance),
-            "source_dataset": "bpi_2019",
-            "memory_category": "historical_approval_decisions",
-        }
-        if summary.avg_net_worth_eur is not None:
-            meta["amount"] = str(summary.avg_net_worth_eur)
+            content = _format_vendor_summary_text(summary)
+            meta: dict[str, str] = {
+                "po_item_count": str(summary.po_item_count),
+                "invoice_receipt_count": str(summary.cases_with_invoice_receipt),
+                "invoice_clearance_count": str(summary.cases_with_invoice_clearance),
+                "source_dataset": "bpi_2019",
+                "memory_category": "historical_approval_decisions",
+            }
+            if summary.avg_net_worth_eur is not None:
+                meta["amount"] = str(summary.avg_net_worth_eur)
 
-        try:
-            if target_mode in ("agent", "both"):
-                mgr.retain_vendor_memory(
-                    vendor_name=summary.vendor_display_name,
-                    vendor_id=summary.vendor_id,
-                    tenant_id=tenant_id,
-                    content=content,
-                    document_id=doc_id,
-                    context="bpi_2019_historical_p2p",
-                    tags=["bpi_2019", "historical_pattern"],
-                    metadata=meta,
-                    timestamp=summary.latest_timestamp,
-                    source_dataset="bpi_2019",
-                )
-            if target_mode in ("app", "both") and app_hs_service is not None:
-                from app.services.hindsight_service import build_vendor_bank_id
+            try:
+                if target_mode in ("agent", "both"):
+                    mgr.retain_vendor_memory(
+                        vendor_name=summary.vendor_display_name,
+                        vendor_id=summary.vendor_id,
+                        tenant_id=tenant_id,
+                        content=content,
+                        document_id=doc_id,
+                        context="bpi_2019_historical_p2p",
+                        tags=["bpi_2019", "historical_pattern"],
+                        metadata=meta,
+                        timestamp=summary.latest_timestamp,
+                        source_dataset="bpi_2019",
+                    )
+                if target_mode in ("app", "both") and app_hs_service is not None:
+                    from app.services.hindsight_service import build_vendor_bank_id
 
-                bank_id = build_vendor_bank_id(summary.vendor_id, summary.vendor_display_name)
-                res = app_hs_service.adapter.retain_memory(
-                    bank_id=bank_id,
-                    content=content,
-                    document_id=doc_id,
-                    context="bpi_2019_historical_p2p",
-                    metadata=meta,
-                    tags=["paywise", "bpi_2019", "historical_pattern"],
-                )
-                if not res.success:
-                    raise RuntimeError(res.error or "App Hindsight retain failed")
-            ingested_ids.add(doc_id)
-            ingested_count += 1
-        except Exception as exc:
-            errors.append(f"Vendor '{summary.vendor_display_name}': {exc}")
-
-    _save_manifest(manifest_file, ingested_ids)
+                    bank_id = build_vendor_bank_id(summary.vendor_id, summary.vendor_display_name)
+                    res = app_hs_service.adapter.retain_memory(
+                        bank_id=bank_id,
+                        content=content,
+                        document_id=doc_id,
+                        context="bpi_2019_historical_p2p",
+                        metadata=meta,
+                        tags=["paywise", "bpi_2019", "historical_pattern"],
+                    )
+                    if not res.success:
+                        raise RuntimeError(res.error or "App Hindsight retain failed")
+                ingested_ids.add(doc_id)
+                ingested_count += 1
+                if verbose:
+                    print(
+                        f"[{idx}/{total_vendors}] Ingested {summary.vendor_display_name} ({summary.po_item_count} PO items)",
+                        flush=True,
+                    )
+            except Exception as exc:
+                errors.append(f"Vendor '{summary.vendor_display_name}': {exc}")
+                if verbose:
+                    print(f"[{idx}/{total_vendors}] Error for {summary.vendor_display_name}: {exc}", flush=True)
+    finally:
+        _save_manifest(manifest_file, ingested_ids)
+        if owns_mgr:
+            mgr.close()
 
     return DatasetIngestionReport(
         source_file=str(path),
         inspection=inspection,
         total_cases_grouped=len(cases),
-        total_vendors_aggregated=len(vendor_summaries),
+        total_vendors_aggregated=total_vendors,
         records_ingested=ingested_count,
         duplicates_skipped=skipped_count,
         policies_seeded=policies_seeded,
@@ -188,6 +207,7 @@ def _main() -> None:
     parser.add_argument("dataset_path", help="Path to downloaded BPI Challenge 2019 .csv or .xes file")
     parser.add_argument("--tenant-id", default="default", help="Target tenant ID")
     parser.add_argument("--max-records", type=int, default=None, help="Optional max rows/traces to read")
+    parser.add_argument("--max-vendors", type=int, default=None, help="Optional max aggregated vendors to ingest")
     parser.add_argument(
         "--target-mode",
         choices=("agent", "app", "both"),
@@ -199,14 +219,17 @@ def _main() -> None:
         action="store_true",
         help="Also seed default company AP policies (AP-401..403) into Hindsight.",
     )
+    parser.add_argument("--quiet", action="store_true", help="Suppress per-vendor progress output")
     args = parser.parse_args()
 
     report = ingest_bpi_2019_to_hindsight(
         args.dataset_path,
         tenant_id=args.tenant_id,
         max_records=args.max_records,
+        max_vendors=args.max_vendors,
         target_mode=args.target_mode,
         seed_policies=args.seed_policies,
+        verbose=not args.quiet,
     )
     print(report.model_dump_json(indent=2))
 

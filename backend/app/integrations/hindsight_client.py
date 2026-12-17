@@ -88,9 +88,17 @@ class RealHindsightAdapter(HindsightAdapter):
             max_attempts=2,
         )
 
+    def _close_client(self, client: Any) -> None:
+        close_fn = getattr(client, "close", None)
+        if callable(close_fn):
+            try:
+                close_fn()
+            except Exception:
+                pass
+
     def recall_memories(self, *, bank_id: str, query: str) -> List[MemoryItem]:
+        client = self._build_client()
         try:
-            client = self._build_client()
             response = client.recall(
                 bank_id=bank_id,
                 query=query,
@@ -98,11 +106,15 @@ class RealHindsightAdapter(HindsightAdapter):
                 budget="mid",
             )
         except Exception as exc:
+            if type(exc).__name__ == "NotFoundException" or getattr(exc, "status", None) == 404:
+                return []
             logger.warning("Hindsight recall failed for bank %s: %s", bank_id, type(exc).__name__)
             raise ExternalServiceError(
                 f"Hindsight memory retrieval failed: {type(exc).__name__}",
                 details={"provider": self.provider_name, "bank_id": bank_id},
             ) from exc
+        finally:
+            self._close_client(client)
 
         items: List[MemoryItem] = []
         for res in getattr(response, "results", None) or []:
@@ -129,8 +141,8 @@ class RealHindsightAdapter(HindsightAdapter):
         metadata: Dict[str, str],
         tags: List[str],
     ) -> RetentionResult:
+        client = self._build_client()
         try:
-            client = self._build_client()
             resp = client.retain(
                 bank_id=bank_id,
                 content=content,
@@ -155,21 +167,25 @@ class RealHindsightAdapter(HindsightAdapter):
                 status="FAILED",
                 error=f"{type(exc).__name__}: {exc}",
             )
+        finally:
+            self._close_client(client)
 
     def reflect_memory(self, *, bank_id: str, query: str) -> Optional[str]:
+        client = self._build_client()
         try:
-            client = self._build_client()
             resp = client.reflect(bank_id=bank_id, query=query, budget="low", max_tokens=512)
             text = getattr(resp, "text", None)
             return str(text).strip() if text else None
         except Exception as exc:
             logger.warning("Hindsight reflect skipped for bank %s: %s", bank_id, type(exc).__name__)
             return None
+        finally:
+            self._close_client(client)
 
     def check_health(self) -> Dict[str, Any]:
         start = time.perf_counter()
+        client = self._build_client()
         try:
-            client = self._build_client()
             ver = client.get_version()
             return {
                 "status": "healthy",
@@ -188,6 +204,8 @@ class RealHindsightAdapter(HindsightAdapter):
                 "detail": type(exc).__name__,
                 "latencyMs": round((time.perf_counter() - start) * 1000, 2),
             }
+        finally:
+            self._close_client(client)
 
 
 class DisabledHindsightAdapter(HindsightAdapter):
