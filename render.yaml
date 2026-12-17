@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: paywise-ai-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: starter
+    healthCheckPath: /health
+    disk:
+      name: paywise-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DATABASE_URL
+        value: sqlite:////app/data/paywise.db
+      - key: UPLOAD_DIR
+        value: /app/data/uploads
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: HINDSIGHT_ENABLED
+        value: "true"
+      - key: HINDSIGHT_BASE_URL
+        value: https://api.hindsight.ai
+      - key: HINDSIGHT_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: OCR_PROVIDER
+        value: none

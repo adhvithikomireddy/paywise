@@ -18,6 +18,23 @@ from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
 
+COMPANY_POLICY_BANK_ID = "paywise-company-policies"
+
+DEFAULT_COMPANY_POLICIES = [
+    (
+        "policy-ap-401",
+        "Company Policy AP-401: Invoices >= $10,000 USD without a matched 3-way PO require manual finance controller approval.",
+    ),
+    (
+        "policy-ap-402",
+        "Company Policy AP-402: Uncontracted surcharges or PO variances exceeding configured tolerances require HOLD until procurement confirmation or credit memo.",
+    ),
+    (
+        "policy-ap-403",
+        "Company Policy AP-403: Any change in vendor bank account details must be placed on HOLD pending out-of-band vendor verification.",
+    ),
+]
+
 
 @dataclass
 class RetrievedMemoryBundle:
@@ -31,6 +48,7 @@ class RetrievedMemoryBundle:
     provider: str = "disabled"
     retrieval_success: bool = True
     error: Optional[str] = None
+    reflection_summary: Optional[str] = None
 
     @property
     def has_memories(self) -> bool:
@@ -74,7 +92,7 @@ def _categorize_memory(item: MemoryItem) -> str:
 
 
 class HindsightService:
-    """Coordinates vendor-isolated memory recall and verified decision retention."""
+    """Coordinates vendor-isolated memory recall, company policies, and verified decision retention."""
 
     def __init__(self, settings: Settings, adapter: Optional[HindsightAdapter] = None) -> None:
         self.settings = settings
@@ -93,13 +111,26 @@ class HindsightService:
 
         bank_id = build_vendor_bank_id(vendor_id, vendor_name)
         try:
-            items = self.adapter.recall_memories(bank_id=bank_id, query=context_query)
+            items = list(self.adapter.recall_memories(bank_id=bank_id, query=context_query))
         except ExternalServiceError as exc:
             return RetrievedMemoryBundle(
                 provider=self.adapter.provider_name,
                 retrieval_success=False,
                 error=exc.message,
             )
+
+        # Also query shared company policy bank safely (never mixing vendor-specific data).
+        if self.adapter.provider_name != "disabled":
+            try:
+                policy_items = self.adapter.recall_memories(
+                    bank_id=COMPANY_POLICY_BANK_ID,
+                    query="approval thresholds, PO variance rules, bank detail change policy",
+                )
+                for p in policy_items:
+                    p.category = "company_payment_policies"
+                items.extend(policy_items)
+            except ExternalServiceError:
+                logger.debug("Company policy bank recall skipped or unavailable.")
 
         bundle = RetrievedMemoryBundle(provider=self.adapter.provider_name, retrieval_success=True)
         seen_texts: set[str] = set()
@@ -112,7 +143,31 @@ class HindsightService:
             getattr(bundle, category).append(text)
             bundle.summary_items.append(text)
 
+        if bundle.has_memories:
+            bundle.reflection_summary = self.adapter.reflect_memory(
+                bank_id=bank_id,
+                query=f"Summarize key AP risk patterns and verified decisions for {vendor_name}.",
+            )
+
         return bundle
+
+    def retain_company_policy(self, *, policy_id: str, content: str) -> RetentionResult:
+        """Retain an official company AP policy into the shared policy bank."""
+        return self.adapter.retain_memory(
+            bank_id=COMPANY_POLICY_BANK_ID,
+            content=content,
+            document_id=f"paywise-policy-{policy_id}",
+            context="Company Accounts Payable policy",
+            metadata={"memory_category": "company_payment_policies", "policy_id": policy_id},
+            tags=["paywise", "policy"],
+        )
+
+    def seed_default_company_policies(self) -> List[RetentionResult]:
+        """Seed baseline AP policy rules into Hindsight idempotently."""
+        return [
+            self.retain_company_policy(policy_id=pid, content=text)
+            for pid, text in DEFAULT_COMPANY_POLICIES
+        ]
 
     def retain_verified_resolution(
         self,

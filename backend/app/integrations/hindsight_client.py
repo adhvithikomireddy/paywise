@@ -1,11 +1,12 @@
 """Modular Hindsight long-term memory client adapter.
 
-Uses the verified `hindsight_client.Hindsight` SDK (`retain` and `recall`) when
-configured and enabled, or an explicit local adapter/disabled mode otherwise.
+Uses the verified `hindsight_client.Hindsight` SDK (`retain`, `recall`, `reflect`, `get_version`)
+when configured and enabled, or an explicit local adapter/disabled mode otherwise.
 """
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+import time
 from typing import Any, Dict, List, Optional
 
 from hindsight_client import Hindsight
@@ -59,6 +60,14 @@ class HindsightAdapter(ABC):
         tags: List[str],
     ) -> RetentionResult:
         """Retain a verified human decision in the vendor memory bank."""
+
+    def reflect_memory(self, *, bank_id: str, query: str) -> Optional[str]:
+        """Synthesize insights over a Hindsight memory bank when supported."""
+        return None
+
+    def check_health(self) -> Dict[str, Any]:
+        """Return adapter health metadata."""
+        return {"status": "healthy", "configured": True, "provider": self.provider_name}
 
 
 class RealHindsightAdapter(HindsightAdapter):
@@ -129,6 +138,7 @@ class RealHindsightAdapter(HindsightAdapter):
                 context=context,
                 metadata=metadata,
                 tags=tags,
+                update_mode="replace",
             )
             ok = bool(getattr(resp, "success", True))
             return RetentionResult(
@@ -145,6 +155,39 @@ class RealHindsightAdapter(HindsightAdapter):
                 status="FAILED",
                 error=f"{type(exc).__name__}: {exc}",
             )
+
+    def reflect_memory(self, *, bank_id: str, query: str) -> Optional[str]:
+        try:
+            client = self._build_client()
+            resp = client.reflect(bank_id=bank_id, query=query, budget="low", max_tokens=512)
+            text = getattr(resp, "text", None)
+            return str(text).strip() if text else None
+        except Exception as exc:
+            logger.warning("Hindsight reflect skipped for bank %s: %s", bank_id, type(exc).__name__)
+            return None
+
+    def check_health(self) -> Dict[str, Any]:
+        start = time.perf_counter()
+        try:
+            client = self._build_client()
+            ver = client.get_version()
+            return {
+                "status": "healthy",
+                "configured": True,
+                "provider": self.provider_name,
+                "baseUrl": self.base_url,
+                "version": getattr(ver, "api_version", str(ver)),
+                "latencyMs": round((time.perf_counter() - start) * 1000, 2),
+            }
+        except Exception as exc:
+            return {
+                "status": "unhealthy",
+                "configured": True,
+                "provider": self.provider_name,
+                "baseUrl": self.base_url,
+                "detail": type(exc).__name__,
+                "latencyMs": round((time.perf_counter() - start) * 1000, 2),
+            }
 
 
 class DisabledHindsightAdapter(HindsightAdapter):
@@ -171,6 +214,9 @@ class DisabledHindsightAdapter(HindsightAdapter):
             status="SKIPPED",
             error="Hindsight integration is disabled (HINDSIGHT_ENABLED=false).",
         )
+
+    def check_health(self) -> Dict[str, Any]:
+        return {"status": "disabled", "configured": False, "provider": self.provider_name}
 
 
 class MockHindsightAdapter(HindsightAdapter):
@@ -220,6 +266,12 @@ class MockHindsightAdapter(HindsightAdapter):
             status="MOCK_RETAINED",
             error=None,
         )
+
+    def reflect_memory(self, *, bank_id: str, query: str) -> Optional[str]:  # noqa: ARG002
+        bank = self._banks.get(bank_id, {})
+        if not bank:
+            return None
+        return " | ".join(item.text[:120] for item in list(bank.values())[:3])
 
 
 def build_hindsight_adapter(settings: Settings) -> HindsightAdapter:

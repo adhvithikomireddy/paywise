@@ -12,17 +12,27 @@ class Base(DeclarativeBase):
     """Base class for all SQLAlchemy ORM models."""
 
 
+def normalize_database_url(database_url: str) -> str:
+    """Normalize Render/Heroku postgres:// URLs for SQLAlchemy 2.x with psycopg."""
+    if database_url.startswith("postgres://"):
+        return "postgresql+psycopg://" + database_url[len("postgres://") :]
+    if database_url.startswith("postgresql://") and "+psycopg" not in database_url:
+        return "postgresql+psycopg://" + database_url[len("postgresql://") :]
+    return database_url
+
+
 def _build_engine(database_url: str):
+    normalized_url = normalize_database_url(database_url)
     connect_args = {}
-    if database_url.startswith("sqlite"):
+    if normalized_url.startswith("sqlite"):
         connect_args = {"check_same_thread": False}
     engine = create_engine(
-        database_url,
+        normalized_url,
         connect_args=connect_args,
         pool_pre_ping=True,
         future=True,
     )
-    if database_url.startswith("sqlite"):
+    if normalized_url.startswith("sqlite"):
         @event.listens_for(engine, "connect")
         def _set_sqlite_pragma(dbapi_connection, _connection_record):
             cursor = dbapi_connection.cursor()

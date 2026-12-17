@@ -8,7 +8,7 @@ Before any integration work begins, all **three team members** must review and a
 2. **Frontend**
 3. **Backend and Integration**
 
-Agreeing on a single source of truth up front prevents breaking changes, mismatched field names, and integration bottlenecks during the hackathon.
+Agreeing on a single source of truth up front prevents breaking changes, mismatched field names, and integration bottlenecks across the stack.
 
 ## Guidelines
 
@@ -16,12 +16,15 @@ Agreeing on a single source of truth up front prevents breaking changes, mismatc
 - **Reference Sample:** Use [`sample_invoice.json`](./sample_invoice.json) as the baseline invoice payload structure.
 - **Change Control:** Any modification to an endpoint path, request body, response payload, or status code must be communicated to and approved by all three team members and reflected here immediately.
 
-## Agreed Endpoints (To Be Finalized)
-
-> Define the exact routes, HTTP methods, request payloads, response payloads, and error formats here once aligned by the team.
+## Core Endpoints
 
 | Area | Endpoint | Method | Owner(s) | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| Invoice Ingestion | `/api/invoices` | `POST` | Frontend ↔ Backend ↔ AI Agent | Pending agreement |
-| Invoice Review / Decision | `/api/invoices/{id}` | `GET` | Frontend ↔ Backend | Pending agreement |
-| Approval / Rejection Action | `/api/invoices/{id}/decision` | `POST` | Frontend ↔ Backend ↔ AI Agent | Pending agreement |
+| Health Check | `/health`, `/health/details` | `GET` | Backend ↔ AI Agent | Active |
+| Invoice Ingestion | `/api/invoices/upload` | `POST` | Frontend ↔ Backend | Active |
+| Invoice List / Detail | `/api/invoices`, `/api/invoices/{id}` | `GET` | Frontend ↔ Backend | Active |
+| Exception List / Detail | `/api/exceptions`, `/api/exceptions/{id}` | `GET` | Frontend ↔ Backend | Active |
+| AI Exception Analysis | `/api/agent/analyze` | `POST` | Frontend ↔ Backend ↔ AI Agent | Active |
+| Memory Outbox Retry | `/api/agent/retry-memories` | `POST` | Backend ↔ AI Agent | Active |
+| Reviewer Resolution | `/api/exceptions/{id}/resolve` | `POST` | Frontend ↔ Backend ↔ AI Agent | Active |
+| Vendor History | `/api/vendors/{id}/history` | `GET` | Frontend ↔ Backend ↔ AI Agent | Active |

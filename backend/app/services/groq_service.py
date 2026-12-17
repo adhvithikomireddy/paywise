@@ -211,14 +211,21 @@ class GroqAgentService:
             "VENDOR_MISMATCH",
         }:
             recommendation = "HOLD"
-        elif discrepancies:
+        elif discrepancies or not memories.retrieval_success:
             recommendation = "NEEDS_REVIEW"
         else:
-            recommendation = "APPROVE"
+            # Groq AI is unavailable in fallback mode; require human confirmation instead of silent auto-approval.
+            recommendation = "NEEDS_REVIEW"
 
         reasons: List[str] = [d["summary"] for d in discrepancies]
+        if not memories.retrieval_success:
+            reasons.append(
+                f"Hindsight memory service unavailable ({memories.error or 'retrieval failed'}); do not assume clean vendor history."
+            )
         if not reasons:
-            reasons.append("Invoice matches Purchase Order and vendor controls within configured tolerances.")
+            reasons.append(
+                "Deterministic PO/control checks passed, but Groq AI analysis was unavailable; human review required."
+            )
 
         memory_used = memories.summary_items[:3] if memories.has_memories else []
         memory_influenced = bool(memory_used)

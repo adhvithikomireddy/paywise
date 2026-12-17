@@ -1,40 +1,90 @@
 # PayWise AI
 
-**PayWise AI** is a buyer-side, AI-powered **Accounts Payable (AP) Agent** built for our hackathon. It automates invoice ingestion, validation, purchase-order matching, risk/anomaly checks, and approval workflows while learning from historical vendor and buyer decisions.
+**PayWise AI** is a buyer-side Accounts Payable (AP) exception management system that pairs deterministic financial controls (PDF extraction, Purchase Order matching, duplicate detection, and rule-based risk scoring) with **Groq** structured reasoning and **[Hindsight](https://github.com/vectorize-io/hindsight)** vendor-isolated long-term memory.
 
-## Team Responsibilities
+AI recommendations are strictly advisory. Every approval, rejection, or clarification decision is made by a human reviewer, persisted durably in SQLite/PostgreSQL, and retained in Hindsight so future invoices from the same vendor benefit from verified past outcomes.
 
-The project is divided across three core tracks:
+## Architecture
 
-1. **AI Agent and Memory**
-   - Extract and normalize structured data from incoming invoices.
-   - Match invoices against purchase orders, policies, and historical patterns.
-   - Maintain persistent agent memory (vendor preferences, past discrepancies, approval precedents) and generate clear audit reasoning.
+```mermaid
+flowchart TD
+    UI["React + Vite Frontend (frontend/)"] --> API["FastAPI Backend (backend/app/)"]
+    API --> Extract["PyMuPDF / OCR Extraction + PO & Duplicate Checks"]
+    Extract --> Risk["Deterministic Risk Engine (0-100)"]
+    Risk --> Memory["Hindsight Long-Term Memory (retain / recall / reflect)"]
+    Memory --> Groq["Groq LLM Structured JSON Analysis"]
+    Groq --> Review["Human Reviewer Decision (APPROVE / REJECT / NEEDS_MORE_INFO)"]
+    Review --> DB["SQLAlchemy DB (SQLite / PostgreSQL)"]
+    DB --> Outbox["Verified Resolution Outbox -> Hindsight Vendor & Policy Banks"]
+```
 
-2. **Frontend**
-   - Build the buyer-side user interface for uploading, reviewing, and managing invoices.
-   - Surface AI agent findings, confidence indicators, discrepancy flags, and approval/rejection controls.
-   - Consume the agreed backend APIs defined in `shared/API_CONTRACT.md`.
+### Why Persistent Agent Memory Matters (Before vs. After)
 
-3. **Backend and Integration**
-   - Implement the core API server, request validation, and persistence layer.
-   - Orchestrate communication between the Frontend, the AI Agent and Memory layer, and external/mock ERP or payment systems.
-   - Enforce the shared data models and endpoints documented in `shared/API_CONTRACT.md`.
+- **Without Hindsight:** An invoice arriving with a $250 uncontracted rush surcharge looks like an isolated one-off variance (`NEEDS_REVIEW`, moderate score). Every reviewer re-investigates the vendor from scratch.
+- **With Hindsight:** Each vendor has an isolated memory bank (`paywise-vendor-{vendor_id}`) plus a shared policy bank (`paywise-company-policies`). When the vendor repeats an uncontracted surcharge or billing discrepancy, Hindsight recalls the prior verified human rejection and elevates the risk assessment with traceable evidence—never treating unverified AI guesses as verified facts.
+
+Learn more about the memory layer in the [Hindsight Documentation](https://hindsight.vectorize.io/) and [Vectorize Agent Memory Overview](https://vectorize.io/what-is-agent-memory).
 
 ## Repository Structure
 
 ```text
 paywise/
-├── frontend/          # Buyer-side UI application
-├── backend/           # API server and system integration
-├── shared/            # Agreed API contracts and shared data schemas
-│   ├── API_CONTRACT.md
-│   └── sample_invoice.json
-├── sample_invoices/   # Raw sample invoice files for testing
-├── README.md
-└── .gitignore
+├── frontend/                  # React + Vite + Tailwind CSS buyer UI (Vercel-ready)
+├── backend/
+│   ├── app/                   # FastAPI routers, SQLAlchemy models, Alembic, PO & risk services
+│   ├── agent/                 # Standalone modular AI agent package (Groq + Hindsight + Feedback)
+│   ├── data/                  # BPI Challenge 2019 & DocILE dataset loaders and ingestion
+│   ├── scripts/               # Database seeder and sample PDF generator
+│   ├── tests/                 # 60 automated backend + AI/memory/dataset tests
+│   ├── Dockerfile             # Production container image
+│   └── DEPLOYMENT.md          # Local, Render, and Vercel setup guide
+├── shared/
+│   ├── API_CONTRACT.md        # Shared endpoint contract
+│   ├── AI_INTEGRATION_GUIDE.md
+│   └── sample_invoice.json    # Baseline invoice JSON schema
+├── article.md                 # Engineering deep dive on PayWise AI + Hindsight
+├── CONTENT_PACK.md            # Titles, LinkedIn post, video script, and thumbnail prompt
+└── render.yaml                # Render deployment blueprint
 ```
 
-## Integration Note
+## Team Ownership
 
-All three team members must align on the request/response formats in [`shared/API_CONTRACT.md`](./shared/API_CONTRACT.md) before integrating components.
+1. **AI Agent & Memory (`backend/agent/`, `backend/data/`, Hindsight & Groq integration):**
+   - Groq structured JSON analysis with Pydantic validation and honest deterministic fallback.
+   - Hindsight vendor-isolated memory banks, company policy bank, `reflect()` synthesis, and verified human feedback learning.
+   - Real-world BPI Challenge 2019 P2P ingestion and DocILE invoice normalization.
+2. **Frontend (`frontend/`):**
+   - Invoice upload, PO line-item comparison table, AI recommendation card, Hindsight memory panel, reviewer decision modal, and Demo/Live mode switcher.
+3. **Backend & Persistence (`backend/app/`):**
+   - FastAPI endpoints, SQLite/PostgreSQL persistence, Alembic migrations, PDF extraction, PO matching, duplicate checks, and exception workflows.
+
+## Quickstart
+
+### 1. Backend
+```bash
+cd backend
+cp .env.example .env   # Add GROQ_API_KEY and Hindsight credentials
+pip install -r requirements.txt
+alembic upgrade head
+python -m scripts.seed_database --force
+uvicorn app.main:app --reload --port 8000
+```
+
+### 2. Frontend
+```bash
+cd frontend
+cp .env.example .env   # VITE_API_BASE_URL=http://localhost:8000
+npm install
+npm run dev
+```
+
+### 3. Automated Tests & Real Dataset Ingestion
+```bash
+cd backend
+pytest -v
+
+# Optional: ingest BPI Challenge 2019 historical P2P logs into Hindsight
+python -m data.hindsight_ingestion ../sample_invoices/BPI_Challenge_2019.csv --max-records 5000 --target-mode both --seed-policies
+```
+
+See [backend/DEPLOYMENT.md](./backend/DEPLOYMENT.md) for Render + Vercel production deployment instructions.
