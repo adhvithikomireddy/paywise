@@ -69,3 +69,9 @@ coverage/
 Thumbs.db
 .vscode/
 .idea/
+
+# Large local datasets (downloaded separately into sample_invoices/)
+sample_invoices/*.xes
+sample_invoices/*.csv
+sample_invoices/*.zip
+sample_invoices/docile/
