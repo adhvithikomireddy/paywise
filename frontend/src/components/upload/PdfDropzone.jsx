@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { UploadCloud, FileText, CheckCircle2, AlertCircle, Play } from 'lucide-react';
+import { UploadCloud, FileText, Check, AlertCircle } from 'lucide-react';
 import { classNames } from '../../utils/formatters';
+import { Button } from '../common/Button';
 
 export function PdfDropzone({
   onFileSelect,
@@ -26,8 +27,16 @@ export function PdfDropzone({
     validateAndEmit(file);
   };
 
+  const dropState = error
+    ? 'error'
+    : uploading
+    ? 'uploading'
+    : dragging
+    ? 'dragging'
+    : 'idle';
+
   return (
-    <div className="rounded-lg border border-slate-200/90 bg-white p-6 shadow-card">
+    <div className="space-y-4">
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -36,35 +45,52 @@ export function PdfDropzone({
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
         className={classNames(
-          'flex flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors',
-          dragging
-            ? 'border-emerald-600 bg-emerald-50/50'
-            : 'border-slate-300 bg-slate-50/50 hover:border-slate-400'
+          'flex min-h-[260px] flex-col items-center justify-center rounded-md border border-dashed px-6 py-12 text-center transition-colors duration-150',
+          dropState === 'dragging'
+            ? 'border-accent bg-accent-soft/50'
+            : dropState === 'error'
+            ? 'border-status-hold bg-status-hold-bg/40'
+            : dropState === 'uploading'
+            ? 'border-rule-strong bg-paper-warm/70'
+            : 'border-rule-strong bg-paper-card hover:border-ink-muted'
         )}
       >
-        <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm">
-          <UploadCloud className="h-5 w-5 text-emerald-700" />
-        </div>
+        <UploadCloud
+          className={classNames(
+            'h-6 w-6',
+            dropState === 'dragging'
+              ? 'text-accent'
+              : dropState === 'error'
+              ? 'text-status-hold'
+              : 'text-ink-subtle'
+          )}
+          strokeWidth={1.5}
+        />
 
-        <h3 className="mt-4 text-sm font-semibold text-slate-900">
-          Drop supplier invoice PDF here
+        <h3 className="mt-4 font-display text-xl font-medium text-ink">
+          {dropState === 'dragging'
+            ? 'Release PDF to begin extraction'
+            : dropState === 'uploading'
+            ? 'Extracting invoice structure...'
+            : 'Drop a supplier invoice PDF here'}
         </h3>
-        <p className="mt-1 max-w-md text-xs text-slate-500">
+
+        <p className="mt-1.5 max-w-md text-[13px] text-ink-muted">
           {dataMode === 'live' ? (
             <>
-              Files are submitted to{' '}
-              <code className="font-mono text-slate-700">POST /api/invoices/upload</code> to
-              extract vendor, line items, PO reference, and remittance details.
+              Submits directly to{' '}
+              <code className="font-mono text-xs text-ink">POST /api/invoices/upload</code> for
+              PyMuPDF extraction, PO matching, and risk scoring.
             </>
           ) : (
             <>
-              In Demo Mode, uploading any PDF or loading the sample CloudMatrix invoice simulates
-              backend extraction locally without calling Groq or Hindsight.
+              In Demo mode, dropping any PDF or loading the sample CloudMatrix invoice runs a local
+              preview without calling FastAPI or Groq.
             </>
           )}
         </p>
 
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
           <input
             ref={inputRef}
             type="file"
@@ -72,60 +98,56 @@ export function PdfDropzone({
             className="hidden"
             onChange={(e) => validateAndEmit(e.target.files?.[0])}
           />
-          <button
-            type="button"
+          <Button
+            variant="primary"
             disabled={uploading}
             onClick={() => inputRef.current?.click()}
-            className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-medium text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
           >
             Browse PDF Files
-          </button>
+          </Button>
           {dataMode === 'demo' && onLoadSample && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               disabled={uploading}
               onClick={onLoadSample}
-              className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-medium text-blue-800 hover:bg-blue-100 disabled:opacity-50"
             >
-              <Play className="h-3.5 w-3.5" />
-              Load Sample CloudMatrix Invoice (Demo)
-            </button>
+              Load Sample CloudMatrix PDF
+            </Button>
           )}
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
-          <span>Supported: PDF (.pdf)</span>
-          <span>·</span>
-          <span>Max size: 25 MB</span>
-          <span>·</span>
-          <span>Multi-page invoices supported</span>
-        </div>
+        <p className="mt-5 font-mono text-[11px] text-ink-subtle">
+          PDF (.pdf) · Up to 25 MB · Multi-page supported
+        </p>
       </div>
 
-      {/* Selected file & progress bar */}
+      {/* Upload / Extraction Progress Strip */}
       {selectedFile && (
-        <div className="mt-4 rounded-md border border-slate-200 bg-slate-50 p-4">
+        <div className="border-y border-rule py-3.5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
-              <FileText className="h-4 w-4 shrink-0 text-blue-600" />
+              <FileText className="h-4 w-4 shrink-0 text-ink-subtle" strokeWidth={1.5} />
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-slate-900">{selectedFile.name}</p>
-                <p className="text-[11px] text-slate-500 tabular-nums">
-                  {(selectedFile.size / 1024).toFixed(1)} KB · PDF Document
+                <p className="truncate text-[13px] font-medium text-ink">
+                  {selectedFile.name}
+                </p>
+                <p className="font-mono text-[11px] tabular-nums text-ink-subtle">
+                  {(selectedFile.size / 1024).toFixed(1)} KB
                 </p>
               </div>
             </div>
-            <div className="shrink-0 text-xs font-medium">
+
+            <div className="shrink-0 font-mono text-xs tabular-nums">
               {uploading ? (
-                <span className="text-blue-700 tabular-nums">{progress}%</span>
+                <span className="text-accent">{progress}%</span>
               ) : error ? (
-                <span className="inline-flex items-center gap-1 text-red-700">
-                  <AlertCircle className="h-3.5 w-3.5" />
+                <span className="inline-flex items-center gap-1 text-status-hold">
+                  <AlertCircle className="h-3.5 w-3.5" strokeWidth={1.5} />
                   Failed
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-emerald-700">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
+                <span className="inline-flex items-center gap-1 text-status-approve">
+                  <Check className="h-3.5 w-3.5" strokeWidth={1.5} />
                   Extracted
                 </span>
               )}
@@ -134,20 +156,20 @@ export function PdfDropzone({
 
           {uploading && (
             <div className="mt-3">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+              <div className="h-1 w-full overflow-hidden bg-paper-warm">
                 <div
                   style={{ width: `${progress}%` }}
-                  className="h-full bg-emerald-600 transition-all duration-200"
+                  className="h-full bg-accent transition-all duration-150"
                 />
               </div>
-              <p className="mt-1.5 text-[11px] text-slate-500">
+              <p className="mt-1.5 text-xs text-ink-muted">
                 {progress < 45
                   ? 'Uploading PDF document...'
                   : progress < 85
                   ? dataMode === 'demo'
-                    ? 'Simulating invoice extraction preview (Demo Mode)...'
-                    : 'Extracting invoice header, line items & PO reference...'
-                  : 'Preparing extracted invoice preview...'}
+                    ? 'Simulating invoice field extraction...'
+                    : 'Parsing invoice header, line items & PO reference...'
+                  : 'Preparing extracted preview...'}
               </p>
             </div>
           )}
@@ -155,7 +177,7 @@ export function PdfDropzone({
       )}
 
       {error && (
-        <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
+        <div className="border-l-2 border-l-status-hold bg-status-hold-bg/60 px-3.5 py-2.5 text-[13px] text-status-hold">
           {error}
         </div>
       )}

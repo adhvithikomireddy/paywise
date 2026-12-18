@@ -2,16 +2,60 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-paper: #FAF8F4;
+  --color-paper-warm: #F3EFE6;
+  --color-paper-card: #FFFFFF;
+
+  --color-ink: #1A1A17;
+  --color-ink-muted: #55524B;
+  --color-ink-subtle: #66635B;
+
+  --color-rule: #E2DDD3;
+  --color-rule-strong: #C9C2B4;
+
+  --color-accent: #14532D;
+  --color-accent-hover: #0F3F22;
+  --color-accent-soft: #EAF2EC;
+  --color-accent-border: #B7D0BE;
+
+  --color-status-approve: #166534;
+  --color-status-approve-bg: #EDF5EF;
+  --color-status-approve-border: #BCD6C2;
+
+  --color-status-review: #8A530B;
+  --color-status-review-bg: #FAF2E4;
+  --color-status-review-border: #E0C89B;
+
+  --color-status-hold: #9B2C2C;
+  --color-status-hold-bg: #FBECEC;
+  --color-status-hold-border: #E0B4B4;
+
+  --color-status-neutral: #4B4842;
+  --color-status-neutral-bg: #EFECE5;
+  --color-status-neutral-border: #D2CCC0;
+}
+
 @layer base {
   html {
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 14px;
+    font-family: 'Instrument Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    background-color: #F7F8F6;
-    color: #0F172A;
+    font-size: 14px;
+    line-height: 1.5;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
 }
 
@@ -19,7 +63,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle enterprise scrollbars */
+/* Subtle ledger scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -30,10 +74,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
-  border-radius: 9999px;
+  background: var(--color-rule-strong);
+  border-radius: 2px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: var(--color-ink-subtle);
 }

@@ -1,12 +1,34 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileText, ShieldCheck, Cpu, BrainCircuit } from 'lucide-react';
 import { PageHeader } from '../components/layout/PageHeader';
-import { DemoDisclaimer } from '../components/common/DemoBanner';
+import { SectionHeading } from '../components/common/SectionHeading';
 import { PdfDropzone } from '../components/upload/PdfDropzone';
 import { ExtractionPreviewCard } from '../components/upload/ExtractionPreviewCard';
 import { uploadInvoicePdf } from '../services/paywiseApi';
 import { useAppState } from '../context/AppStateContext';
+
+const PIPELINE_STEPS = [
+  {
+    num: '01',
+    title: 'PDF Extraction (FastAPI)',
+    detail: 'Parses header totals, remittance ACH digits, PO reference, and line items via POST /api/invoices/upload.',
+  },
+  {
+    num: '02',
+    title: 'Hindsight Recall',
+    detail: 'Retrieves isolated vendor disputes, prior invoice corrections, and active AP policies.',
+  },
+  {
+    num: '03',
+    title: 'Groq Risk Assessment',
+    detail: 'Evaluates PO variance and recalled memory via POST /api/agent/analyze to score risk (0–100).',
+  },
+  {
+    num: '04',
+    title: 'Human Sign-off & Retention',
+    detail: 'Reviewer decisions commit to SQL first and persist to Hindsight for future invoice cycles.',
+  },
+];
 
 export function UploadInvoicePage() {
   const navigate = useNavigate();
@@ -83,22 +105,14 @@ export function UploadInvoicePage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Upload Invoice"
-        subtitle="Submit supplier PDF invoices to extract structured line items and prepare them for Groq + Hindsight review."
+        subtitle="Submit a supplier PDF to extract line items and verify it against purchase orders and Hindsight memory."
       />
 
-      <DemoDisclaimer
-        text={
-          dataMode === 'demo'
-            ? 'Simulated Demonstration (Demo Mode): Uploading a PDF or loading the sample CloudMatrix invoice renders an illustrative extraction preview locally. Live Groq analysis and Hindsight retention run through FastAPI in Live Mode.'
-            : null
-        }
-      />
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+        <div className="space-y-8 lg:col-span-8">
           <PdfDropzone
             onFileSelect={runUpload}
             onLoadSample={handleLoadSampleCloudMatrix}
@@ -117,69 +131,28 @@ export function UploadInvoicePage() {
           />
         </div>
 
-        {/* Supported Pipeline Info Card */}
-        <div className="space-y-4">
-          <div className="rounded-lg border border-slate-200/90 bg-white p-5 shadow-card">
-            <h2 className="text-sm font-semibold text-slate-900">Backend Processing Pipeline</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Invoice extraction and agent reasoning are executed server-side in Live Mode.
-            </p>
-
-            <div className="mt-4 space-y-4 text-xs">
-              <div className="flex items-start gap-3">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-700">
-                  <FileText className="h-3.5 w-3.5" />
-                </div>
+        {/* Quiet Editorial Pipeline Notes */}
+        <aside className="lg:col-span-4">
+          <SectionHeading
+            title="Processing stages"
+            subtitle="Executed server-side in Live API mode"
+          />
+          <ol className="mt-4 divide-y divide-rule border-y border-rule">
+            {PIPELINE_STEPS.map((step) => (
+              <li key={step.num} className="flex items-baseline gap-3.5 py-3.5">
+                <span className="font-mono text-xs font-medium text-accent">
+                  {step.num}
+                </span>
                 <div>
-                  <p className="font-semibold text-slate-900">1. PDF Extraction (FastAPI)</p>
-                  <p className="mt-0.5 text-slate-500">
-                    Parses invoice header, vendor tax/remittance fields, PO number, and line items via{' '}
-                    <code className="font-mono text-[11px] text-slate-700">POST /api/invoices/upload</code>.
+                  <p className="text-[13px] font-semibold text-ink">{step.title}</p>
+                  <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-muted">
+                    {step.detail}
                   </p>
                 </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-blue-50 text-blue-700">
-                  <BrainCircuit className="h-3.5 w-3.5" />
-                </div>
-                <div>
-                  <p className="font-semibold text-slate-900">2. Hindsight Recall</p>
-                  <p className="mt-0.5 text-slate-500">
-                    Retrieves past vendor issues, invoice corrections, company payment policies, and prior decisions.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-emerald-50 text-emerald-700">
-                  <Cpu className="h-3.5 w-3.5" />
-                </div>
-                <div>
-                  <p className="font-semibold text-slate-900">3. Groq Risk Assessment</p>
-                  <p className="mt-0.5 text-slate-500">
-                    Produces <code className="font-mono text-[11px]">APPROVE</code>,{' '}
-                    <code className="font-mono text-[11px]">HOLD</code>, or{' '}
-                    <code className="font-mono text-[11px]">NEEDS_REVIEW</code> via{' '}
-                    <code className="font-mono text-[11px]">POST /api/agent/analyze</code>.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-amber-50 text-amber-700">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                </div>
-                <div>
-                  <p className="font-semibold text-slate-900">4. Human Sign-off &amp; Learning</p>
-                  <p className="mt-0.5 text-slate-500">
-                    Verified reviewer feedback is stored in Hindsight for future invoice cycles.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+              </li>
+            ))}
+          </ol>
+        </aside>
       </div>
     </div>
   );

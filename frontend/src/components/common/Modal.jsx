@@ -16,30 +16,34 @@ export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'ma
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 transition-opacity duration-150"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidth} rounded-lg border border-slate-200 bg-white shadow-elevated`}
+        className={`w-full ${maxWidth} rounded-md border border-rule-strong bg-paper-card shadow-popover`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4">
+        <div className="flex items-start justify-between border-b border-rule px-6 py-4">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+            <h2 className="font-display text-lg font-medium tracking-tight text-ink">
+              {title}
+            </h2>
+            {subtitle && (
+              <p className="mt-0.5 text-xs text-ink-muted">{subtitle}</p>
+            )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-sm p-1 text-ink-subtle transition-colors hover:bg-paper-warm hover:text-ink"
             aria-label="Close modal"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
         </div>
-        <div className="max-h-[80vh] overflow-y-auto px-5 py-4">{children}</div>
+        <div className="max-h-[80vh] overflow-y-auto px-6 py-5">{children}</div>
       </div>
     </div>,
     document.body

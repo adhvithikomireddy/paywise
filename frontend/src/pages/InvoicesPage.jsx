@@ -1,22 +1,25 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Search,
-  Filter,
-  ArrowUpDown,
-  Eye,
-  ShieldCheck,
-  UploadCloud,
-  RefreshCw,
-} from 'lucide-react';
+import { Search, Eye, RefreshCw } from 'lucide-react';
 import { useAppState } from '../context/AppStateContext';
 import { PageHeader } from '../components/layout/PageHeader';
-import { DemoDisclaimer } from '../components/common/DemoBanner';
+import { Button } from '../components/common/Button';
+import { DataTable } from '../components/common/DataTable';
 import { StatusBadge, RiskBadge } from '../components/common/StatusBadge';
 import { Modal } from '../components/common/Modal';
 import { EmptyState } from '../components/common/EmptyState';
+import { TableSkeleton } from '../components/common/Skeleton';
 import { fetchInvoices } from '../services/paywiseApi';
-import { formatCurrency, formatDate } from '../utils/formatters';
+import { formatCurrency, formatDate, classNames } from '../utils/formatters';
+
+const STATUS_CHIPS = [
+  { key: 'ALL', label: 'All' },
+  { key: 'NEEDS_REVIEW', label: 'Needs Review' },
+  { key: 'HOLD', label: 'Hold' },
+  { key: 'APPROVE', label: 'Approve Rec.' },
+  { key: 'APPROVED', label: 'Approved' },
+  { key: 'REJECTED', label: 'Rejected' },
+];
 
 export function InvoicesPage() {
   const navigate = useNavigate();
@@ -30,6 +33,8 @@ export function InvoicesPage() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [riskFilter, setRiskFilter] = useState('ALL');
   const [vendorFilter, setVendorFilter] = useState('ALL');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [sortBy, setSortBy] = useState('invoiceDate');
   const [sortDir, setSortDir] = useState('desc');
   const [previewInvoice, setPreviewInvoice] = useState(null);
@@ -72,7 +77,17 @@ export function InvoicesPage() {
       const matchesStatus = statusFilter === 'ALL' || inv.status === statusFilter;
       const matchesRisk = riskFilter === 'ALL' || inv.riskLevel === riskFilter;
       const matchesVendor = vendorFilter === 'ALL' || inv.vendorName === vendorFilter;
-      return matchesSearch && matchesStatus && matchesRisk && matchesVendor;
+      const invDate = inv.invoiceDate ? String(inv.invoiceDate).slice(0, 10) : '';
+      const matchesFrom = !dateFrom || (invDate && invDate >= dateFrom);
+      const matchesTo = !dateTo || (invDate && invDate <= dateTo);
+      return (
+        matchesSearch &&
+        matchesStatus &&
+        matchesRisk &&
+        matchesVendor &&
+        matchesFrom &&
+        matchesTo
+      );
     });
 
     return [...list].sort((a, b) => {
@@ -89,7 +104,17 @@ export function InvoicesPage() {
       if (av > bv) return sortDir === 'asc' ? 1 : -1;
       return 0;
     });
-  }, [activeList, search, statusFilter, riskFilter, vendorFilter, sortBy, sortDir]);
+  }, [
+    activeList,
+    search,
+    statusFilter,
+    riskFilter,
+    vendorFilter,
+    dateFrom,
+    dateTo,
+    sortBy,
+    sortDir,
+  ]);
 
   const toggleSort = (field) => {
     if (sortBy === field) {
@@ -105,84 +130,224 @@ export function InvoicesPage() {
     setStatusFilter('ALL');
     setRiskFilter('ALL');
     setVendorFilter('ALL');
+    setDateFrom('');
+    setDateTo('');
   };
 
+  const hasActiveFilters =
+    search ||
+    statusFilter !== 'ALL' ||
+    riskFilter !== 'ALL' ||
+    vendorFilter !== 'ALL' ||
+    dateFrom ||
+    dateTo;
+
+  const columns = [
+    {
+      key: 'invoiceNumber',
+      label: 'Invoice',
+      sortable: true,
+      render: (inv) => (
+        <span className="font-mono font-medium tabular-nums text-ink">
+          {inv.invoiceNumber}
+        </span>
+      ),
+    },
+    {
+      key: 'vendorName',
+      label: 'Vendor',
+      sortable: true,
+      render: (inv) => (
+        <div>
+          <span className="font-medium text-ink">{inv.vendorName}</span>
+          {inv.department && (
+            <span className="ml-2 text-xs text-ink-subtle">{inv.department}</span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'invoiceDate',
+      label: 'Invoice Date',
+      sortable: true,
+      render: (inv) => (
+        <span className="font-mono text-xs tabular-nums text-ink-muted">
+          {formatDate(inv.invoiceDate)}
+        </span>
+      ),
+    },
+    {
+      key: 'dueDate',
+      label: 'Due Date',
+      sortable: true,
+      render: (inv) => (
+        <span className="font-mono text-xs tabular-nums text-ink-muted">
+          {formatDate(inv.dueDate)}
+        </span>
+      ),
+    },
+    {
+      key: 'poNumber',
+      label: 'PO Ref',
+      render: (inv) => (
+        <span className="font-mono text-xs text-ink-muted">{inv.poNumber || '—'}</span>
+      ),
+    },
+    {
+      key: 'amount',
+      label: 'Amount',
+      align: 'right',
+      sortable: true,
+      render: (inv) => (
+        <span className="font-mono font-semibold tabular-nums text-ink">
+          {formatCurrency(inv.amount, inv.currency)}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (inv) => <StatusBadge status={inv.status} />,
+    },
+    {
+      key: 'riskScore',
+      label: 'Risk',
+      sortable: true,
+      render: (inv) => <RiskBadge level={inv.riskLevel} score={inv.riskScore} />,
+    },
+    {
+      key: 'actions',
+      label: '',
+      align: 'right',
+      render: (inv) => (
+        <div
+          className="inline-flex items-center gap-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => setPreviewInvoice(inv)}
+            className="rounded-sm p-1 text-ink-subtle transition-colors hover:bg-paper hover:text-ink"
+            title="Quick Inspect"
+            aria-label={`Quick inspect ${inv.invoiceNumber}`}
+          >
+            <Eye className="h-3.5 w-3.5" strokeWidth={1.5} />
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(`/review/${inv.id}`)}
+            className="text-xs font-medium text-accent hover:text-accent-hover hover:underline underline-offset-4"
+          >
+            Review →
+          </button>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         title="Invoices"
-        subtitle="Search, filter, and inspect supplier invoices across your Accounts Payable ledger."
+        subtitle="Filter supplier invoices, inspect extracted line items, and open any item for AI sign-off."
         actions={
           <>
             {dataMode === 'live' && (
-              <button
-                type="button"
-                onClick={loadLiveInvoices}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loadingLive ? 'animate-spin' : ''}`} />
+              <Button variant="secondary" onClick={loadLiveInvoices}>
+                <RefreshCw
+                  className={classNames('h-3.5 w-3.5', loadingLive && 'animate-spin')}
+                  strokeWidth={1.5}
+                />
                 Refresh
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              onClick={() => navigate('/upload')}
-              className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white shadow-sm hover:bg-emerald-700"
-            >
-              <UploadCloud className="h-3.5 w-3.5" />
+            <Button variant="primary" onClick={() => navigate('/upload')}>
               Upload Invoice
-            </button>
+            </Button>
           </>
         }
       />
 
-      <DemoDisclaimer />
-
       {dataMode === 'live' && liveError && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
-          <span className="font-semibold">Backend Connection Error:</span> {liveError}. Ensure
-          FastAPI is running or switch to Demo Data in the sidebar.
+        <div className="border-l-2 border-l-status-hold bg-status-hold-bg/60 px-4 py-3 text-[13px] text-ink">
+          <span className="font-semibold text-status-hold">Backend connection error:</span>{' '}
+          {liveError}. Ensure FastAPI is running or switch to Demo data in the sidebar.
         </div>
       )}
 
-      {/* Filter Bar */}
-      <div className="flex flex-col gap-3 rounded-lg border border-slate-200/90 bg-white p-4 shadow-card lg:flex-row lg:items-center lg:justify-between">
-        <div className="relative flex-1 lg:max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter by invoice #, vendor, or PO #..."
-            className="w-full rounded-md border border-slate-200 bg-slate-50/70 py-1.5 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-600"
-          />
+      {/* Inline Filter Bar */}
+      <section aria-label="Invoice filters" className="space-y-3 border-y border-rule py-3.5">
+        {/* Status Chips */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {STATUS_CHIPS.map((chip) => {
+            const active = statusFilter === chip.key;
+            return (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() => setStatusFilter(chip.key)}
+                className={classNames(
+                  'rounded-sm px-2.5 py-1 text-xs transition-colors duration-150',
+                  active
+                    ? 'bg-ink font-medium text-paper'
+                    : 'text-ink-muted hover:bg-paper-warm hover:text-ink'
+                )}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 text-xs text-slate-500">
-            <Filter className="h-3.5 w-3.5" />
-            <span>Filters:</span>
+        {/* Search + Date Range + Dropdown Controls */}
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="relative min-w-[220px] flex-1 max-w-xs">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle"
+              strokeWidth={1.5}
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search invoice #, vendor, PO..."
+              className="w-full rounded-sm border border-rule bg-paper-card py-1.5 pl-8 pr-2.5 text-xs text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none"
+            />
           </div>
 
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-emerald-600 focus:outline-none"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="NEEDS_REVIEW">Needs Review</option>
-            <option value="HOLD">Hold</option>
-            <option value="APPROVE">AI Recommend Approve</option>
-            <option value="APPROVED">Approved</option>
-            <option value="REJECTED">Rejected</option>
-          </select>
+          <div className="flex items-center gap-1.5 text-xs text-ink-muted">
+            <label htmlFor="inv-from" className="sr-only">
+              From date
+            </label>
+            <input
+              id="inv-from"
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              aria-label="Invoice date from"
+              className="rounded-sm border border-rule bg-paper-card px-2 py-1.5 font-mono text-[11.5px] text-ink focus:border-accent focus:outline-none"
+            />
+            <span className="text-ink-subtle">–</span>
+            <label htmlFor="inv-to" className="sr-only">
+              To date
+            </label>
+            <input
+              id="inv-to"
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              aria-label="Invoice date to"
+              className="rounded-sm border border-rule bg-paper-card px-2 py-1.5 font-mono text-[11.5px] text-ink focus:border-accent focus:outline-none"
+            />
+          </div>
 
           <select
             value={riskFilter}
             onChange={(e) => setRiskFilter(e.target.value)}
-            className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-emerald-600 focus:outline-none"
+            aria-label="Filter by risk level"
+            className="rounded-sm border border-rule bg-paper-card px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
           >
-            <option value="ALL">All Risk Levels</option>
+            <option value="ALL">All risks</option>
             <option value="CRITICAL">Critical</option>
             <option value="HIGH">High</option>
             <option value="MEDIUM">Medium</option>
@@ -192,9 +357,10 @@ export function InvoicesPage() {
           <select
             value={vendorFilter}
             onChange={(e) => setVendorFilter(e.target.value)}
-            className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-emerald-600 focus:outline-none"
+            aria-label="Filter by vendor"
+            className="rounded-sm border border-rule bg-paper-card px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
           >
-            <option value="ALL">All Vendors</option>
+            <option value="ALL">All vendors</option>
             {vendorOptions.map((v) => (
               <option key={v} value={v}>
                 {v}
@@ -202,156 +368,55 @@ export function InvoicesPage() {
             ))}
           </select>
 
-          {(search || statusFilter !== 'ALL' || riskFilter !== 'ALL' || vendorFilter !== 'ALL') && (
+          {hasActiveFilters && (
             <button
               type="button"
               onClick={resetFilters}
-              className="text-xs font-medium text-slate-500 hover:text-slate-800"
+              className="text-xs font-medium text-accent hover:text-accent-hover hover:underline underline-offset-4"
             >
-              Clear
+              Reset
             </button>
           )}
         </div>
-      </div>
+      </section>
 
-      {/* Invoices Table */}
+      {/* Ledger Table */}
       {loadingLive ? (
-        <div className="rounded-lg border border-slate-200 bg-white p-10 text-center text-xs text-slate-500">
-          Loading invoices from GET /api/invoices...
-        </div>
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          title="No invoices match your filters"
-          description="Try clearing search criteria or upload a new supplier invoice PDF."
-          action={
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Reset filters
-            </button>
+        <TableSkeleton rows={6} />
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={filtered}
+          sortBy={sortBy}
+          sortDir={sortDir}
+          onSort={toggleSort}
+          onRowClick={(inv) => navigate(`/review/${inv.id}`)}
+          emptyState={
+            <EmptyState
+              title="No invoices match these filters"
+              description="Clear your status, date, or search filters to view the rest of the ledger."
+              action={
+                <Button variant="secondary" size="sm" onClick={resetFilters}>
+                  Reset filters
+                </Button>
+              }
+            />
+          }
+          footer={
+            <>
+              <span>
+                Showing <strong className="text-ink">{filtered.length}</strong> of{' '}
+                {activeList.length} invoices
+              </span>
+              <span className="font-mono tabular-nums">
+                Filtered total:{' '}
+                <strong className="text-ink">
+                  {formatCurrency(filtered.reduce((s, i) => s + (Number(i.amount) || 0), 0))}
+                </strong>
+              </span>
+            </>
           }
         />
-      ) : (
-        <div className="overflow-hidden rounded-lg border border-slate-200/90 bg-white shadow-card">
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="whitespace-nowrap px-4 py-3">Invoice Number</th>
-                  <th className="whitespace-nowrap px-3 py-3">Vendor</th>
-                  <th className="whitespace-nowrap px-3 py-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('invoiceDate')}
-                      className="inline-flex items-center gap-1 uppercase tracking-wider hover:text-slate-800"
-                    >
-                      Invoice Date
-                      <ArrowUpDown className="h-3 w-3" />
-                    </button>
-                  </th>
-                  <th className="whitespace-nowrap px-3 py-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('dueDate')}
-                      className="inline-flex items-center gap-1 uppercase tracking-wider hover:text-slate-800"
-                    >
-                      Due Date
-                      <ArrowUpDown className="h-3 w-3" />
-                    </button>
-                  </th>
-                  <th className="whitespace-nowrap px-3 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('amount')}
-                      className="inline-flex items-center gap-1 uppercase tracking-wider hover:text-slate-800"
-                    >
-                      Amount
-                      <ArrowUpDown className="h-3 w-3" />
-                    </button>
-                  </th>
-                  <th className="whitespace-nowrap px-3 py-3">PO Number</th>
-                  <th className="whitespace-nowrap px-3 py-3">Status</th>
-                  <th className="whitespace-nowrap px-3 py-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('riskScore')}
-                      className="inline-flex items-center gap-1 uppercase tracking-wider hover:text-slate-800"
-                    >
-                      Risk Level
-                      <ArrowUpDown className="h-3 w-3" />
-                    </button>
-                  </th>
-                  <th className="whitespace-nowrap px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filtered.map((inv) => (
-                  <tr key={inv.id} className="transition-colors hover:bg-slate-50/70">
-                    <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-slate-900 tabular-nums">
-                      {inv.invoiceNumber}
-                    </td>
-                    <td className="px-3 py-3.5">
-                      <div className="font-medium text-slate-900">{inv.vendorName}</div>
-                      <div className="text-[11px] text-slate-400">{inv.department}</div>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3.5 text-slate-600 tabular-nums">
-                      {formatDate(inv.invoiceDate)}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3.5 text-slate-600 tabular-nums">
-                      {formatDate(inv.dueDate)}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3.5 text-right font-semibold text-slate-900 tabular-nums">
-                      {formatCurrency(inv.amount, inv.currency)}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3.5 font-mono text-slate-600">
-                      {inv.poNumber || '—'}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3.5">
-                      <StatusBadge status={inv.status} />
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3.5">
-                      <RiskBadge level={inv.riskLevel} score={inv.riskScore} />
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewInvoice(inv)}
-                          className="rounded border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                          title="Quick Inspect"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/review/${inv.id}`)}
-                          className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700 hover:bg-emerald-100"
-                        >
-                          <ShieldCheck className="h-3 w-3" />
-                          AI Review
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/50 px-5 py-2.5 text-xs text-slate-500">
-            <span>
-              Showing <strong className="text-slate-800">{filtered.length}</strong> of{' '}
-              {activeList.length} invoices
-            </span>
-            <span className="tabular-nums">
-              Filtered total:{' '}
-              <strong className="text-slate-900">
-                {formatCurrency(filtered.reduce((s, i) => s + (Number(i.amount) || 0), 0))}
-              </strong>
-            </span>
-          </div>
-        </div>
       )}
 
       {/* Quick Detail Modal */}
@@ -367,92 +432,85 @@ export function InvoicesPage() {
         maxWidth="max-w-2xl"
       >
         {previewInvoice && (
-          <div className="space-y-4 text-xs">
-            <div className="grid grid-cols-2 gap-3 rounded-md border border-slate-200 bg-slate-50 p-3 sm:grid-cols-4">
+          <div className="space-y-5 text-[13px]">
+            <dl className="grid grid-cols-2 gap-4 border-y border-rule py-3 sm:grid-cols-4">
               <div>
-                <p className="text-slate-500">Amount</p>
-                <p className="mt-0.5 font-semibold text-slate-900 tabular-nums">
+                <dt className="text-[11.5px] text-ink-subtle">Amount</dt>
+                <dd className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
                   {formatCurrency(previewInvoice.amount)}
-                </p>
+                </dd>
               </div>
               <div>
-                <p className="text-slate-500">PO Number</p>
-                <p className="mt-0.5 font-mono font-medium text-slate-900">
+                <dt className="text-[11.5px] text-ink-subtle">PO Number</dt>
+                <dd className="mt-0.5 font-mono font-medium text-ink">
                   {previewInvoice.poNumber}
-                </p>
+                </dd>
               </div>
               <div>
-                <p className="text-slate-500">Status</p>
-                <div className="mt-0.5">
+                <dt className="text-[11.5px] text-ink-subtle">Status</dt>
+                <dd className="mt-1">
                   <StatusBadge status={previewInvoice.status} />
-                </div>
+                </dd>
               </div>
               <div>
-                <p className="text-slate-500">Risk</p>
-                <div className="mt-0.5">
+                <dt className="text-[11.5px] text-ink-subtle">Risk</dt>
+                <dd className="mt-1">
                   <RiskBadge level={previewInvoice.riskLevel} score={previewInvoice.riskScore} />
-                </div>
+                </dd>
               </div>
-            </div>
+            </dl>
 
             {previewInvoice.exceptionSummary && (
-              <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
-                <span className="font-semibold">Flag Summary: </span>
+              <div className="border-l-2 border-l-status-review bg-status-review-bg/60 px-3.5 py-2.5 text-xs text-ink">
+                <span className="font-semibold text-status-review">Flag summary: </span>
                 {previewInvoice.exceptionSummary}
               </div>
             )}
 
             <div>
-              <h3 className="mb-2 font-semibold text-slate-900">Extracted Line Items</h3>
-              <div className="overflow-hidden rounded-md border border-slate-200">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-500">
-                    <tr>
-                      <th className="px-3 py-2">Description</th>
-                      <th className="px-3 py-2 text-right">Qty</th>
-                      <th className="px-3 py-2 text-right">Unit</th>
-                      <th className="px-3 py-2 text-right">Total</th>
+              <h3 className="mb-2 text-xs font-semibold text-ink">Extracted Line Items</h3>
+              <table className="w-full border-collapse text-left text-xs">
+                <thead className="border-b border-rule-strong text-ink-muted">
+                  <tr>
+                    <th className="py-2 pr-3 font-medium">Description</th>
+                    <th className="px-3 py-2 text-right font-medium">Qty</th>
+                    <th className="px-3 py-2 text-right font-medium">Unit</th>
+                    <th className="py-2 pl-3 text-right font-medium">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-rule">
+                  {(previewInvoice.lineItems || []).map((li) => (
+                    <tr key={li.id}>
+                      <td className="py-2 pr-3 text-ink">{li.description}</td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums text-ink-muted">
+                        {li.invoiceQty}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums text-ink-muted">
+                        {formatCurrency(li.invoiceUnitPrice)}
+                      </td>
+                      <td className="py-2 pl-3 text-right font-mono font-medium tabular-nums text-ink">
+                        {formatCurrency(li.invoiceTotal)}
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {(previewInvoice.lineItems || []).map((li) => (
-                      <tr key={li.id}>
-                        <td className="px-3 py-2 text-slate-800">{li.description}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-slate-600">
-                          {li.invoiceQty}
-                        </td>
-                        <td className="px-3 py-2 text-right tabular-nums text-slate-600">
-                          {formatCurrency(li.invoiceUnitPrice)}
-                        </td>
-                        <td className="px-3 py-2 text-right font-medium tabular-nums text-slate-900">
-                          {formatCurrency(li.invoiceTotal)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-              <button
-                type="button"
-                onClick={() => setPreviewInvoice(null)}
-                className="rounded-md border border-slate-200 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
-              >
+            <div className="flex justify-end gap-2 border-t border-rule pt-4">
+              <Button variant="secondary" onClick={() => setPreviewInvoice(null)}>
                 Close
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="primary"
                 onClick={() => {
                   const id = previewInvoice.id;
                   setPreviewInvoice(null);
                   navigate(`/review/${id}`);
                 }}
-                className="rounded-md bg-emerald-600 px-3.5 py-1.5 font-medium text-white hover:bg-emerald-700"
               >
                 Open Full AI Review
-              </button>
+              </Button>
             </div>
           </div>
         )}

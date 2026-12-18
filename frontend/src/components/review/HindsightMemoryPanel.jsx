@@ -1,83 +1,90 @@
 import React, { useState } from 'react';
-import {
-  BrainCircuit,
-  AlertOctagon,
-  FileEdit,
-  BookOpen,
-  History,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Layers,
-} from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { classNames, formatDate } from '../../utils/formatters';
 
-function MemorySection({ title, icon: Icon, count, defaultOpen = true, accentClass, children }) {
+function MarginNoteGroup({ title, count, defaultOpen = true, children }) {
   const [open, setOpen] = useState(defaultOpen);
 
   return (
-    <div className="rounded-md border border-slate-200 bg-white">
+    <div className="border-t border-rule pt-3">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between px-3.5 py-2.5 text-left hover:bg-slate-50"
+        className="flex w-full items-center justify-between py-1 text-left transition-colors hover:text-ink"
       >
-        <div className="flex items-center gap-2">
-          <Icon className={classNames('h-3.5 w-3.5 shrink-0', accentClass)} />
-          <span className="text-xs font-semibold text-slate-900">{title}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600">
-            {count}
-          </span>
+        <span className="text-[12.5px] font-semibold text-ink">{title}</span>
+        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-ink-subtle">
+          <span>{count}</span>
           {open ? (
-            <ChevronUp className="h-3.5 w-3.5 text-slate-400" />
+            <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.5} />
           ) : (
-            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+            <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.5} />
           )}
-        </div>
+        </span>
       </button>
-      {open && <div className="space-y-2 border-t border-slate-100 p-3">{children}</div>}
+      {open && <div className="mt-2.5 space-y-3">{children}</div>}
     </div>
   );
 }
 
-function renderFlexibleItem(item, idx) {
+function MarginNoteItem({ item, idx }) {
   if (typeof item === 'string') {
     return (
-      <div
+      <blockquote
         key={idx}
-        className="rounded border border-slate-100 bg-slate-50/70 p-2.5 text-xs text-slate-700"
+        className="border-l-2 border-l-rule-strong pl-3 font-display text-[13.5px] italic leading-relaxed text-ink"
       >
-        {item}
-      </div>
+        &ldquo;{item}&rdquo;
+      </blockquote>
     );
   }
-  const title = item.title || item.code || item.invoiceNumber || `Memory #${idx + 1}`;
-  const body = item.summary || item.note || item.description || item.text || JSON.stringify(item);
+
+  const title = item.title || item.code || item.invoiceNumber || `Case #${idx + 1}`;
+  const body = item.summary || item.note || item.description || item.text || '';
+  const metaParts = [
+    item.reviewer,
+    item.date ? formatDate(item.date) : null,
+    item.decision,
+  ].filter(Boolean);
+
   return (
-    <div
+    <article
       key={item.id || idx}
-      className="rounded border border-slate-100 bg-slate-50/70 p-2.5 text-xs"
+      className="border-l-2 border-l-rule-strong pl-3 text-[12.5px]"
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className="font-semibold text-slate-900">{title}</span>
-        {item.date && (
-          <span className="shrink-0 whitespace-nowrap text-[11px] text-slate-400 tabular-nums">
-            {formatDate(item.date)}
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-medium text-ink">{title}</span>
+        {item.confidence !== undefined && (
+          <span className="font-mono text-[10.5px] tabular-nums text-ink-subtle">
+            {Math.round(Number(item.confidence) * 100)}% match
           </span>
         )}
       </div>
-      <p className="mt-1 text-slate-600">{body}</p>
-      {item.outcome && (
-        <p className="mt-1.5 text-[11px] font-medium text-slate-700">Outcome: {item.outcome}</p>
+
+      {body && (
+        <blockquote className="mt-1 font-display text-[13.5px] italic leading-relaxed text-ink-muted">
+          &ldquo;{body}&rdquo;
+        </blockquote>
       )}
-      {item.correctedAmount && (
-        <span className="mt-1.5 inline-block rounded bg-amber-100/70 px-1.5 py-0.5 text-[11px] font-medium text-amber-900">
-          {item.correctedAmount}
-        </span>
+
+      {(item.outcome || item.correctedAmount || metaParts.length > 0) && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-ink-subtle">
+          {metaParts.length > 0 && (
+            <span className="font-mono text-[11px]">{metaParts.join(' · ')}</span>
+          )}
+          {item.outcome && (
+            <span className="text-ink">
+              Outcome: <span className="font-medium">{item.outcome}</span>
+            </span>
+          )}
+          {item.correctedAmount && (
+            <span className="font-mono font-medium text-status-review">
+              {item.correctedAmount}
+            </span>
+          )}
+        </div>
       )}
-    </div>
+    </article>
   );
 }
 
@@ -91,219 +98,112 @@ export function HindsightMemoryPanel({ memory, isDemo }) {
   const uncategorized = memory?.uncategorized_relevant_memories || [];
 
   const influenced = Boolean(memory?.memory_influenced);
-  const categorizedTotal = issues.length + corrections.length + policies.length + decisions.length;
+  const categorizedTotal =
+    issues.length + corrections.length + policies.length + decisions.length;
   const totalRecalled = categorizedTotal || uncategorized.length || memoryUsed.length;
 
   return (
     <aside
-      aria-label="Hindsight Memory"
-      className="rounded-lg border border-slate-200/90 bg-white shadow-card"
+      aria-label="Case file and margin notes"
+      className="rounded-md border border-rule bg-paper-warm/75 p-5"
     >
-      {/* Panel Header */}
-      <div className="rounded-t-lg border-b border-slate-200 bg-navy-900 px-4 py-3.5 text-white">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <BrainCircuit className="h-4 w-4 text-emerald-400" />
-            <h2 className="text-sm font-semibold">Hindsight Memory</h2>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span
-              className={classNames(
-                'whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
-                influenced
-                  ? 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200'
-                  : 'border-slate-500/40 bg-slate-700/60 text-slate-200'
-              )}
-            >
-              {influenced ? 'Influenced: Yes' : 'Influenced: No'}
-            </span>
-            <span
-              className={classNames(
-                'whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
-                isDemo
-                  ? 'border-blue-400/30 bg-blue-500/20 text-blue-200'
-                  : 'border-emerald-400/30 bg-emerald-500/20 text-emerald-200'
-              )}
-            >
-              {isDemo ? 'Demo Data' : 'Live'}
-            </span>
-          </div>
+      {/* Margin Notes Header */}
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-ink-subtle">
+            Hindsight Case File
+          </span>
+          <h2 className="mt-0.5 font-display text-xl font-medium tracking-tight text-ink">
+            Margin notes
+          </h2>
         </div>
-        <p className="mt-1 text-xs text-slate-300">
-          {totalRecalled} historical record{totalRecalled === 1 ? '' : 's'} recalled across vendor history &amp; policies.
+        <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+          {totalRecalled} record{totalRecalled === 1 ? '' : 's'} · {isDemo ? 'Demo' : 'Live'}
+        </span>
+      </div>
+
+      {/* Influence Lead Note */}
+      <div
+        className={classNames(
+          'mt-3 border-l-2 pl-3 text-[13px] leading-relaxed',
+          influenced ? 'border-l-accent text-ink' : 'border-l-rule-strong text-ink-muted'
+        )}
+      >
+        <p className="font-medium text-ink">
+          {influenced ? 'Prior vendor outcomes elevated this review' : 'No adverse history recalled'}
+        </p>
+        <p className="mt-0.5 font-display text-[13.5px] italic text-ink-muted">
+          {memory?.influence_summary ||
+            'Hindsight checked historical vendor issues, corrections, and payment policies.'}
         </p>
       </div>
 
-      <div className="space-y-3.5 p-4">
-        {/* Memory Influence Explanation */}
-        <div
-          className={classNames(
-            'rounded-md border p-3 text-xs',
-            influenced
-              ? 'border-blue-200 bg-blue-50/80 text-blue-950'
-              : 'border-emerald-200 bg-emerald-50/60 text-emerald-950'
-          )}
-        >
-          <div className="flex items-center gap-2 font-semibold">
-            <CheckCircle2
-              className={classNames(
-                'h-4 w-4 shrink-0',
-                influenced ? 'text-blue-700' : 'text-emerald-700'
-              )}
-            />
-            <span>
-              {influenced
-                ? 'Memory Influenced Recommendation'
-                : 'No Adverse Memory Influence'}
-            </span>
-          </div>
-          <p className="mt-1.5 leading-relaxed opacity-90">
-            {memory?.influence_summary ||
-              'Hindsight checked historical vendor issues, corrections, and payment policies.'}
-          </p>
-        </div>
-
-        {/* Memories Used (directly supports backend `memory_used` array) */}
-        {memoryUsed.length > 0 && (
-          <MemorySection
-            title="Memories Used by Agent"
-            icon={Layers}
-            count={memoryUsed.length}
-            accentClass="text-blue-600"
-            defaultOpen={true}
-          >
-            {memoryUsed.map((mem, idx) => (
-              <div
-                key={idx}
-                className="flex items-start gap-2 rounded border border-blue-100 bg-blue-50/40 p-2.5 text-xs text-blue-950"
-              >
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" />
-                <span>{typeof mem === 'string' ? mem : mem.summary || JSON.stringify(mem)}</span>
-              </div>
-            ))}
-          </MemorySection>
-        )}
-
-        {/* Uncategorized `relevant_memories` array fallback for Live Mode */}
+      {/* Note Groups */}
+      <div className="mt-4 space-y-3">
         {uncategorized.length > 0 && (
-          <MemorySection
-            title="Relevant Hindsight Memories"
-            icon={BrainCircuit}
-            count={uncategorized.length}
-            accentClass="text-emerald-600"
-            defaultOpen={true}
-          >
-            {uncategorized.map((item, idx) => renderFlexibleItem(item, idx))}
-          </MemorySection>
+          <MarginNoteGroup title="Recalled Memory Records" count={uncategorized.length}>
+            {uncategorized.map((item, idx) => (
+              <MarginNoteItem key={item.id || idx} item={item} idx={idx} />
+            ))}
+          </MarginNoteGroup>
         )}
 
-        {/* 1. Previous Vendor Issues */}
-        <MemorySection
-          title="Previous Vendor Issues"
-          icon={AlertOctagon}
-          count={issues.length}
-          accentClass="text-red-600"
-          defaultOpen={true}
-        >
+        <MarginNoteGroup title="Prior Vendor Issues" count={issues.length}>
           {issues.length === 0 ? (
-            <p className="text-xs text-slate-500">No prior issues recorded for this vendor.</p>
+            <p className="text-xs text-ink-subtle">No prior disputes on record for this vendor.</p>
           ) : (
-            issues.map((item, idx) => renderFlexibleItem(item, idx))
+            issues.map((item, idx) => (
+              <MarginNoteItem key={item.id || idx} item={item} idx={idx} />
+            ))
           )}
-        </MemorySection>
+        </MarginNoteGroup>
 
-        {/* 2. Previous Invoice Corrections */}
-        <MemorySection
-          title="Previous Invoice Corrections"
-          icon={FileEdit}
-          count={corrections.length}
-          accentClass="text-amber-600"
-          defaultOpen={true}
-        >
+        <MarginNoteGroup title="Past Reviewer Decisions" count={decisions.length}>
+          {decisions.length === 0 ? (
+            <p className="text-xs text-ink-subtle">No prior reviewer sign-offs recorded.</p>
+          ) : (
+            decisions.map((dec, idx) => (
+              <MarginNoteItem key={dec.id || idx} item={dec} idx={idx} />
+            ))
+          )}
+        </MarginNoteGroup>
+
+        <MarginNoteGroup title="Invoice Corrections" count={corrections.length} defaultOpen={corrections.length > 0}>
           {corrections.length === 0 ? (
-            <p className="text-xs text-slate-500">No historical invoice corrections on file.</p>
+            <p className="text-xs text-ink-subtle">No historical corrections on file.</p>
           ) : (
-            corrections.map((item, idx) => renderFlexibleItem(item, idx))
+            corrections.map((item, idx) => (
+              <MarginNoteItem key={item.id || idx} item={item} idx={idx} />
+            ))
           )}
-        </MemorySection>
+        </MarginNoteGroup>
 
-        {/* 3. Company Payment Policies */}
-        <MemorySection
-          title="Company Payment Policies"
-          icon={BookOpen}
-          count={policies.length}
-          accentClass="text-blue-600"
-          defaultOpen={true}
-        >
+        <MarginNoteGroup title="AP Policy Rules" count={policies.length} defaultOpen={policies.length > 0}>
           {policies.length === 0 ? (
-            <p className="text-xs text-slate-500">Standard Net AP rules apply.</p>
+            <p className="text-xs text-ink-subtle">Standard Net AP terms apply.</p>
           ) : (
             policies.map((pol, idx) =>
               typeof pol === 'string' ? (
-                renderFlexibleItem(pol, idx)
+                <MarginNoteItem key={idx} item={pol} idx={idx} />
               ) : (
                 <div
                   key={pol.id || idx}
-                  className="rounded border border-blue-100 bg-blue-50/40 p-2.5 text-xs"
+                  className="border-l-2 border-l-rule-strong pl-3 text-[12.5px]"
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-baseline gap-2">
                     {pol.code && (
-                      <span className="whitespace-nowrap rounded bg-blue-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-blue-800">
+                      <span className="font-mono text-[11px] font-semibold text-accent">
                         {pol.code}
                       </span>
                     )}
-                    <span className="font-semibold text-slate-900">
-                      {pol.title || 'Payment Policy'}
-                    </span>
+                    <span className="font-medium text-ink">{pol.title || 'Payment Policy'}</span>
                   </div>
-                  <p className="mt-1 text-slate-600">{pol.summary || pol.rule || ''}</p>
+                  <p className="mt-0.5 text-ink-muted">{pol.summary || pol.rule || ''}</p>
                 </div>
               )
             )
           )}
-        </MemorySection>
-
-        {/* 4. Historical Approval Decisions */}
-        <MemorySection
-          title="Historical Approval Decisions"
-          icon={History}
-          count={decisions.length}
-          accentClass="text-emerald-600"
-          defaultOpen={true}
-        >
-          {decisions.length === 0 ? (
-            <p className="text-xs text-slate-500">No prior reviewer decisions recorded.</p>
-          ) : (
-            decisions.map((dec, idx) =>
-              typeof dec === 'string' ? (
-                renderFlexibleItem(dec, idx)
-              ) : (
-                <div
-                  key={dec.id || idx}
-                  className="rounded border border-slate-100 bg-slate-50/70 p-2.5 text-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900 tabular-nums">
-                      {dec.invoiceNumber || dec.title || `Decision #${idx + 1}`}
-                    </span>
-                    {dec.decision && (
-                      <span className="whitespace-nowrap rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-slate-800">
-                        {dec.decision}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-slate-600">{dec.note || dec.summary || ''}</p>
-                  {(dec.reviewer || dec.date) && (
-                    <p className="mt-1 text-[11px] text-slate-400">
-                      {dec.reviewer || 'Reviewer'}
-                      {dec.date ? ` · ${formatDate(dec.date)}` : ''}
-                    </p>
-                  )}
-                </div>
-              )
-            )
-          )}
-        </MemorySection>
+        </MarginNoteGroup>
       </div>
     </aside>
   );

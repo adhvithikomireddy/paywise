@@ -1,222 +1,187 @@
 import React from 'react';
-import {
-  Cpu,
-  ShieldAlert,
-  CheckCircle2,
-  PauseCircle,
-  Sparkles,
-  BrainCircuit,
-} from 'lucide-react';
-import { RiskBadge } from '../common/StatusBadge';
+import { RefreshCw } from 'lucide-react';
 import { classNames } from '../../utils/formatters';
+import { Surface } from '../common/Surface';
+import { Button } from '../common/Button';
+import { StatusStamp } from '../common/StatusStamp';
 
 const REC_META = {
   APPROVE: {
-    label: 'APPROVE',
-    title: 'Recommended for Approval',
-    badgeClass: 'border-emerald-200 bg-emerald-50/90 text-emerald-900',
-    icon: CheckCircle2,
-    iconColor: 'text-emerald-600',
+    verdict: 'Approve payment',
+    stamp: 'APPROVE',
+    tone: 'approve',
+    barColor: 'bg-status-approve',
   },
   NEEDS_REVIEW: {
-    label: 'NEEDS_REVIEW',
-    title: 'Manual Finance Review Required',
-    badgeClass: 'border-amber-200 bg-amber-50/90 text-amber-950',
-    icon: ShieldAlert,
-    iconColor: 'text-amber-600',
+    verdict: 'Hold for review',
+    stamp: 'NEEDS_REVIEW',
+    tone: 'review',
+    barColor: 'bg-status-review',
   },
   HOLD: {
-    label: 'HOLD',
-    title: 'Payment Hold Recommended',
-    badgeClass: 'border-red-200 bg-red-50/90 text-red-950',
-    icon: PauseCircle,
-    iconColor: 'text-red-600',
+    verdict: 'Hold payment',
+    stamp: 'HOLD',
+    tone: 'hold',
+    barColor: 'bg-status-hold',
   },
 };
 
 export function RecommendationCard({ ai, memory, isDemo, onReanalyze, analyzing }) {
   if (!ai) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-white p-6 text-xs text-slate-500 shadow-card">
-        No AI recommendation loaded yet. Click Run Agent Analysis to evaluate this invoice.
-      </div>
+      <Surface tone="card" padding="p-6">
+        <p className="font-display text-lg font-medium text-ink">No verdict computed yet</p>
+        <p className="mt-1 text-[13px] text-ink-muted">
+          Run the agent to cross-check this invoice against its purchase order and Hindsight memory.
+        </p>
+        {onReanalyze && (
+          <div className="mt-4">
+            <Button variant="primary" size="sm" onClick={onReanalyze} disabled={analyzing}>
+              <RefreshCw className={classNames('h-3.5 w-3.5', analyzing && 'animate-spin')} strokeWidth={1.5} />
+              {analyzing ? 'Evaluating...' : 'Run Agent Analysis'}
+            </Button>
+          </div>
+        )}
+      </Surface>
     );
   }
 
   const recKey = (ai.recommendation || 'NEEDS_REVIEW').toUpperCase();
   const meta = REC_META[recKey] || REC_META.NEEDS_REVIEW;
-  const RecIcon = meta.icon;
   const riskScore = Math.min(100, Math.max(0, Number(ai.risk_score) || 0));
   const memoryInfluenced = Boolean(memory?.memory_influenced);
 
+  const barToneClass =
+    riskScore >= 70
+      ? 'bg-status-hold'
+      : riskScore >= 40
+      ? 'bg-status-review'
+      : 'bg-status-approve';
+
+  const confidenceText = ai.confidence
+    ? `${Math.round(Number(ai.confidence) * 100)}% confidence`
+    : ai.is_fallback
+    ? 'Deterministic fallback'
+    : memoryInfluenced
+    ? 'High confidence · PO + Hindsight'
+    : 'Baseline confidence · PO check';
+
   return (
-    <section
-      aria-label="AI Recommendation and Reasons"
-      className="rounded-lg border border-slate-200/90 bg-white shadow-card"
+    <Surface
+      as="section"
+      aria-label="AI Recommendation"
+      tone="card"
+      padding="p-5 sm:p-6"
+      className="border-rule-strong"
     >
-      {/* Card Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+      {/* Top Meta Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-50 text-blue-700">
-            <Cpu className="h-4 w-4" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold text-slate-900">AI Recommendation</h2>
-              <span
-                className={classNames(
-                  'whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
-                  isDemo
-                    ? 'border-blue-200 bg-blue-50 text-blue-700'
-                    : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                )}
-              >
-                {isDemo ? 'Illustrative Demo Output' : 'Live Groq Output'}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500">
-              {meta.title} · Evaluated with Purchase Order &amp; Hindsight memory
-            </p>
-          </div>
+          <StatusStamp status={meta.stamp} />
+          <span className="font-mono text-[11px] text-ink-subtle">
+            {isDemo ? 'Simulated Groq' : 'Live Groq'}
+          </span>
         </div>
 
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={onReanalyze}
           disabled={analyzing}
-          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          className="px-2 py-1"
         >
-          <Sparkles className={`h-3.5 w-3.5 text-blue-600 ${analyzing ? 'animate-spin' : ''}`} />
-          {analyzing ? 'Analyzing...' : 'Run Agent Analysis'}
-        </button>
+          <RefreshCw
+            className={classNames('h-3.5 w-3.5', analyzing && 'animate-spin')}
+            strokeWidth={1.5}
+          />
+          {analyzing ? 'Evaluating...' : 'Re-run'}
+        </Button>
       </div>
 
-      <div className="space-y-4 p-5">
-        {/* Top Decision KPI Strip: Recommendation + Risk Score & Level + Memory Influence */}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {/* 1. AI Recommendation */}
-          <div className={classNames('rounded-md border p-3.5', meta.badgeClass)}>
-            <p className="text-[11px] font-semibold uppercase tracking-wider opacity-75">
-              AI Recommendation
-            </p>
-            <div className="mt-1.5 flex items-center gap-2">
-              <RecIcon className={classNames('h-5 w-5 shrink-0', meta.iconColor)} />
-              <span className="font-mono text-base font-bold tracking-tight">{meta.label}</span>
-            </div>
-            <p className="mt-1 text-[11px] opacity-85">{meta.title}</p>
-          </div>
+      {/* Large Serif Verdict */}
+      <h2 className="mt-3 font-display text-[28px] font-medium leading-tight tracking-tight text-ink">
+        {meta.verdict}
+      </h2>
 
-          {/* 2. Risk Score & Risk Level */}
-          <div className="rounded-md border border-slate-200 bg-slate-50/70 p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Risk Score &amp; Level
-              </p>
-              <RiskBadge level={ai.risk_level} />
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5">
-              <span className="text-xl font-bold text-slate-900 tabular-nums">{riskScore}</span>
-              <span className="text-xs text-slate-500">/ 100</span>
-            </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-              <div
-                style={{ width: `${riskScore}%` }}
-                className={classNames(
-                  'h-full rounded-full transition-all',
-                  riskScore >= 80
-                    ? 'bg-red-600'
-                    : riskScore >= 50
-                    ? 'bg-amber-500'
-                    : 'bg-emerald-600'
-                )}
-              />
-            </div>
-          </div>
+      {/* Horizontal Risk Bar & Confidence Indicator */}
+      <div className="mt-4 border-y border-rule py-3.5">
+        <div className="flex items-baseline justify-between gap-2 text-xs">
+          <span className="font-medium text-ink-muted">
+            Risk index · <span className="font-mono text-ink">{ai.risk_level || 'MEDIUM'}</span>
+          </span>
+          <span className="font-mono text-sm font-semibold tabular-nums text-ink">
+            {riskScore}
+            <span className="text-xs font-normal text-ink-subtle"> / 100</span>
+          </span>
+        </div>
 
-          {/* 3. Memory Influence Indicator */}
+        <div
+          className="mt-2 h-1.5 w-full overflow-hidden bg-paper-warm"
+          role="progressbar"
+          aria-valuenow={riskScore}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
           <div
+            style={{ width: `${riskScore}%` }}
+            className={classNames('h-full transition-all duration-200', barToneClass)}
+          />
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-muted">
+          <span>{confidenceText}</span>
+          <span
             className={classNames(
-              'rounded-md border p-3.5',
-              memoryInfluenced
-                ? 'border-blue-200 bg-blue-50/70 text-blue-950'
-                : 'border-slate-200 bg-slate-50/70 text-slate-800'
+              'font-mono text-[11px]',
+              memoryInfluenced ? 'font-medium text-accent' : 'text-ink-subtle'
             )}
           >
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider opacity-75">
-                Hindsight Influence
-              </p>
-              <BrainCircuit
-                className={classNames(
-                  'h-3.5 w-3.5',
-                  memoryInfluenced ? 'text-blue-700' : 'text-slate-400'
-                )}
-              />
-            </div>
-            <p className="mt-1.5 text-xs font-bold">
-              {memoryInfluenced ? 'YES — Memory Influenced' : 'NO — Baseline Clean Match'}
-            </p>
-            <p className="mt-1 text-[11px] leading-snug opacity-85">
-              {memoryInfluenced
-                ? 'Prior Hindsight records shaped the risk score & verdict.'
-                : 'No adverse history; standard policy baseline applied.'}
-            </p>
-          </div>
-        </div>
-
-        {/* AI Explanation */}
-        <div className="rounded-md border border-slate-200/80 bg-slate-50/60 px-4 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Why the AI Recommended {meta.label}
-          </p>
-          <p className="mt-1 text-sm leading-relaxed text-slate-800">{ai.explanation}</p>
-        </div>
-
-        {/* Reasons for Recommendation + Memory Cited */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Reasons for Recommendation
-            </h3>
-            <ul className="mt-2 space-y-1.5">
-              {(ai.reasons || []).map((reason, idx) => (
-                <li
-                  key={idx}
-                  className="flex items-start gap-2.5 rounded-md border border-slate-200/80 bg-white px-3 py-2 text-xs text-slate-800"
-                >
-                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded bg-slate-100 text-[10px] font-semibold text-slate-600 tabular-nums">
-                    {idx + 1}
-                  </span>
-                  <span>{reason}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              How Hindsight Memory Contributed
-            </h3>
-            <ul className="mt-2 space-y-1.5">
-              {(ai.memory_used || []).length === 0 ? (
-                <li className="rounded-md border border-dashed border-slate-200 px-3 py-2.5 text-xs text-slate-500">
-                  No historical memory items cited for this evaluation.
-                </li>
-              ) : (
-                ai.memory_used.map((mem, idx) => (
-                  <li
-                    key={idx}
-                    className="flex items-start gap-2 rounded-md border border-blue-200/70 bg-blue-50/50 px-3 py-2 text-xs text-blue-950"
-                  >
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" />
-                    <span>{mem}</span>
-                  </li>
-                ))
-              )}
-            </ul>
-          </div>
+            {memoryInfluenced ? 'Hindsight recalled' : 'No prior flags'}
+          </span>
         </div>
       </div>
-    </section>
+
+      {/* Explanation */}
+      <p className="mt-4 text-[13.5px] leading-relaxed text-ink">
+        {ai.explanation}
+      </p>
+
+      {/* Numbered Reasons */}
+      {(ai.reasons || []).length > 0 && (
+        <div className="mt-4">
+          <h3 className="text-[12px] font-medium text-ink-muted">Supporting findings</h3>
+          <ol className="mt-2 space-y-2">
+            {ai.reasons.map((reason, idx) => (
+              <li
+                key={idx}
+                className="flex items-baseline gap-3 text-[13px] leading-snug text-ink"
+              >
+                <span className="w-5 shrink-0 font-mono text-[11px] font-medium tabular-nums text-ink-subtle">
+                  {String(idx + 1).padStart(2, '0')}.
+                </span>
+                <span>{reason}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {/* Hindsight citations inside recommendation */}
+      {(ai.memory_used || []).length > 0 && (
+        <div className="mt-4 border-t border-rule pt-3.5">
+          <h3 className="text-[12px] font-medium text-ink-muted">Hindsight citations</h3>
+          <ul className="mt-1.5 space-y-1.5">
+            {ai.memory_used.map((mem, idx) => (
+              <li
+                key={idx}
+                className="border-l-2 border-l-accent pl-2.5 text-[12.5px] text-ink-muted"
+              >
+                {mem}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Surface>
   );
 }

@@ -1,29 +1,26 @@
 import React, { useState, useEffect } from 'react';
-import { CheckCircle2, XCircle, HelpCircle, Database } from 'lucide-react';
 import { Modal } from '../common/Modal';
+import { Button } from '../common/Button';
 import { classNames } from '../../utils/formatters';
 
 const DECISION_OPTIONS = [
   {
     value: 'approved',
-    label: 'Approved',
-    description: 'Release invoice for payment schedule',
-    icon: CheckCircle2,
-    activeClass: 'border-emerald-600 bg-emerald-50 text-emerald-900',
+    label: 'Approve payment',
+    description: 'Release invoice to scheduled disbursement',
+    activeClass: 'border-status-approve bg-status-approve-bg text-status-approve',
   },
   {
     value: 'rejected',
-    label: 'Rejected',
-    description: 'Block payment & notify vendor',
-    icon: XCircle,
-    activeClass: 'border-red-600 bg-red-50 text-red-900',
+    label: 'Hold & reject',
+    description: 'Block payment and notify vendor',
+    activeClass: 'border-status-hold bg-status-hold-bg text-status-hold',
   },
   {
     value: 'needs_more_information',
-    label: 'Needs More Info',
-    description: 'Hold pending vendor or internal clarification',
-    icon: HelpCircle,
-    activeClass: 'border-amber-600 bg-amber-50 text-amber-900',
+    label: 'Escalate / request info',
+    description: 'Hold pending procurement or vendor proof',
+    activeClass: 'border-status-review bg-status-review-bg text-status-review',
   },
 ];
 
@@ -64,7 +61,10 @@ export function ReviewerDecisionModal({
     if (open) {
       setDecision(initialDecision);
       setError(null);
-      if (invoice?.exceptionCategory?.toLowerCase().includes('additional charge') || invoice?.vendorId === 'vnd-cloudmatrix') {
+      if (
+        invoice?.exceptionCategory?.toLowerCase().includes('additional charge') ||
+        invoice?.vendorId === 'vnd-cloudmatrix'
+      ) {
         setActualCause('Uncontracted Vendor Surcharge');
       } else if (initialDecision === 'rejected') {
         setActualCause('Duplicate Invoice Submission');
@@ -110,36 +110,30 @@ export function ReviewerDecisionModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Resolve ${invoice.invoiceNumber}`}
-      subtitle={`${invoice.vendorName} · Prepared for POST /api/exceptions/${exceptionId}/resolve`}
+      title={`Sign off on ${invoice.invoiceNumber}`}
+      subtitle={`${invoice.vendorName} · POST /api/exceptions/${exceptionId}/resolve`}
       maxWidth="max-w-xl"
     >
-      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-        {/* Honest Demo vs Live Disclaimer */}
+      <form onSubmit={handleSubmit} className="space-y-4 text-[13px]">
         <div
           className={classNames(
-            'flex items-start gap-2 rounded-md border px-3 py-2.5',
+            'border-l-2 px-3 py-2 text-xs',
             dataMode === 'live'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-              : 'border-blue-200 bg-blue-50 text-blue-900'
+              ? 'border-l-accent bg-accent-soft/60 text-ink'
+              : 'border-l-rule-strong bg-paper-warm text-ink-muted'
           )}
         >
-          <Database className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>
-            {dataMode === 'live'
-              ? `Live Mode: This resolution will be posted to POST /api/exceptions/${exceptionId}/resolve for Hindsight memory retention.`
-              : 'Demo Mode: Submitting updates local browser UI state only. It is NOT stored in Hindsight or processed by Groq until connected to the FastAPI backend.'}
-          </span>
+          {dataMode === 'live'
+            ? `Live mode: Decision commits to SQL and retains verified context in Hindsight.`
+            : 'Demo mode: Updates browser state only; Hindsight retention runs when connected to FastAPI.'}
         </div>
 
-        {/* 1. Reviewer Decision */}
         <div>
-          <label className="mb-1.5 block font-semibold text-slate-800">
-            Reviewer Decision <span className="text-red-600">*</span>
+          <label className="mb-2 block font-medium text-ink">
+            Reviewer decision <span className="text-status-hold">*</span>
           </label>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {DECISION_OPTIONS.map((opt) => {
-              const Icon = opt.icon;
               const active = decision === opt.value;
               return (
                 <button
@@ -147,33 +141,29 @@ export function ReviewerDecisionModal({
                   type="button"
                   onClick={() => setDecision(opt.value)}
                   className={classNames(
-                    'flex flex-col items-start rounded-md border p-3 text-left transition-colors',
+                    'flex flex-col items-start rounded-md border p-3 text-left transition-colors duration-150',
                     active
                       ? opt.activeClass
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      : 'border-rule bg-paper-card text-ink-muted hover:border-rule-strong hover:text-ink'
                   )}
                 >
-                  <div className="flex items-center gap-1.5 font-semibold">
-                    <Icon className="h-3.5 w-3.5" />
-                    {opt.label}
-                  </div>
-                  <span className="mt-1 text-[11px] opacity-80">{opt.description}</span>
+                  <span className="text-[13px] font-semibold">{opt.label}</span>
+                  <span className="mt-0.5 text-[11.5px] opacity-85">{opt.description}</span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* 2. Actual Cause & 3. Verification Status */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block font-semibold text-slate-800">
-              Actual Cause <span className="text-red-600">*</span>
+            <label className="mb-1 block font-medium text-ink">
+              Actual cause <span className="text-status-hold">*</span>
             </label>
             <select
               value={actualCause}
               onChange={(e) => setActualCause(e.target.value)}
-              className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+              className="w-full rounded-md border border-rule-strong bg-paper-card px-2.5 py-2 text-[13px] text-ink focus:border-accent focus:outline-none"
             >
               {ACTUAL_CAUSE_OPTIONS.map((cause) => (
                 <option key={cause} value={cause}>
@@ -184,13 +174,13 @@ export function ReviewerDecisionModal({
           </div>
 
           <div>
-            <label className="mb-1 block font-semibold text-slate-800">
-              Verification Status <span className="text-red-600">*</span>
+            <label className="mb-1 block font-medium text-ink">
+              Verification status <span className="text-status-hold">*</span>
             </label>
             <select
               value={verificationStatus}
               onChange={(e) => setVerificationStatus(e.target.value)}
-              className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+              className="w-full rounded-md border border-rule-strong bg-paper-card px-2.5 py-2 text-[13px] text-ink focus:border-accent focus:outline-none"
             >
               {VERIFICATION_STATUS_OPTIONS.map((status) => (
                 <option key={status} value={status}>
@@ -201,55 +191,45 @@ export function ReviewerDecisionModal({
           </div>
         </div>
 
-        {/* 4. Resolution Notes */}
         <div>
-          <label className="mb-1 block font-semibold text-slate-800">
-            Resolution Notes (Retained as Feedback Context) <span className="text-red-600">*</span>
+          <label className="mb-1 block font-medium text-ink">
+            Resolution notes (retained in Hindsight) <span className="text-status-hold">*</span>
           </label>
           <textarea
             rows={3}
             value={resolutionNotes}
             onChange={(e) => setResolutionNotes(e.target.value)}
-            placeholder="Document what was verified (e.g., confirmed Tier 2 fuel rate with Logistics Lead, requested credit memo for $1,750 detention fee)..."
-            className="w-full rounded-md border border-slate-200 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+            placeholder="Record what was verified (e.g., confirmed Tier 2 fuel rate with Logistics Lead, requested credit memo for $1,750 detention fee)..."
+            className="w-full rounded-md border border-rule-strong bg-paper-card px-3 py-2 text-[13px] text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none"
           />
         </div>
 
-        {/* Payload Preview */}
-        <details className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
-          <summary className="cursor-pointer font-medium text-slate-600">
-            Inspect API Payload (<code className="font-mono">POST /api/exceptions/{exceptionId}/resolve</code>)
+        <details className="border-t border-rule pt-2.5 text-xs">
+          <summary className="cursor-pointer font-medium text-ink-muted hover:text-ink">
+            Inspect API payload (<code className="font-mono">POST /api/exceptions/{exceptionId}/resolve</code>)
           </summary>
-          <pre className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap break-words font-mono text-[11px] text-slate-700">
+          <pre className="mt-2 max-h-36 overflow-y-auto whitespace-pre-wrap break-words rounded-sm border border-rule bg-paper p-2.5 font-mono text-[11px] text-ink-muted">
             {JSON.stringify(payload, null, 2)}
           </pre>
         </details>
 
         {error && (
-          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-800">
+          <div className="border-l-2 border-l-status-hold bg-status-hold-bg px-3 py-2 text-xs text-status-hold">
             {error}
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md border border-slate-200 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50"
-          >
+        <div className="flex items-center justify-end gap-2 border-t border-rule pt-4">
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="rounded-md bg-emerald-600 px-4 py-2 font-medium text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
-          >
+          </Button>
+          <Button type="submit" variant="primary" disabled={submitting}>
             {submitting
               ? 'Submitting...'
               : dataMode === 'live'
               ? 'Submit Resolution'
               : 'Record Demo Decision'}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

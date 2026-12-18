@@ -1,44 +1,73 @@
-import React from 'react';
-import { Database, Server } from 'lucide-react';
+import React, { useState } from 'react';
+import { X } from 'lucide-react';
 import { useAppState } from '../../context/AppStateContext';
+import { StatusStamp } from './StatusStamp';
 
 export function DataSourceBadge() {
   const { dataMode } = useAppState();
 
   if (dataMode === 'live') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">
-        <Server className="h-3.5 w-3.5" />
-        Live FastAPI Backend
-      </span>
+      <StatusStamp
+        status="ACTIVE"
+        tone="approve"
+        label="Live FastAPI"
+        variant="bar"
+      />
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800">
-      <Database className="h-3.5 w-3.5" />
-      Illustrative Demo Data
-    </span>
+    <StatusStamp
+      status="NEEDS_REVIEW"
+      tone="neutral"
+      label="Demo Data"
+      variant="bar"
+    />
   );
 }
 
-export function DemoDisclaimer({ compact = false, text }) {
-  const { dataMode } = useAppState();
-  if (dataMode === 'live') return null;
+export function DemoStrip() {
+  const { dataMode, setDataMode } = useAppState();
+  const [dismissed, setDismissed] = useState(false);
+
+  if (dataMode === 'live' || dismissed) return null;
 
   return (
-    <div
-      className={
-        compact
-          ? 'rounded-md border border-blue-200/80 bg-blue-50/70 px-3 py-2 text-xs text-blue-900'
-          : 'flex items-start gap-2.5 rounded-lg border border-blue-200/80 bg-blue-50/70 px-4 py-3 text-xs text-blue-900'
-      }
-    >
-      <Database className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-700" />
-      <span>
-        {text ||
-          'Demo Mode active: Displaying illustrative AP invoices, simulated Groq recommendations, and sample Hindsight memories. Live extraction, Groq analysis, and Hindsight retention run through the Python FastAPI backend in Live Mode.'}
-      </span>
+    <div className="border-b border-rule bg-paper-warm/90 px-4 py-1.5 text-xs text-ink-muted sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3">
+        <p className="truncate">
+          <span className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-ink">
+            Demo mode
+          </span>
+          <span className="mx-2 text-rule-strong">—</span>
+          <span>
+            Showing sample AP invoices, simulated Groq verdicts, and illustrative Hindsight notes.
+          </span>
+        </p>
+        <div className="flex shrink-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setDataMode('live')}
+            className="font-medium text-accent underline underline-offset-4 hover:text-accent-hover"
+          >
+            Switch to live API
+          </button>
+          <button
+            type="button"
+            onClick={() => setDismissed(true)}
+            className="rounded-sm p-0.5 text-ink-subtle transition-colors hover:bg-paper hover:text-ink"
+            aria-label="Dismiss demo notice"
+          >
+            <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+          </button>
+        </div>
+      </div>
     </div>
   );
+}
+
+export function DemoDisclaimer() {
+  // Replaced by the single dismissible DemoStrip under the top bar in AppShell.
+  return null;
 }

@@ -1,64 +1,64 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BrainCircuit } from 'lucide-react';
 import { formatDateTime, classNames } from '../../utils/formatters';
+import { SectionHeading } from '../common/SectionHeading';
 
 export function RecentAiActivity({ activities }) {
   const navigate = useNavigate();
 
   return (
-    <div className="rounded-lg border border-slate-200/90 bg-white shadow-card">
-      <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-4">
-        <div className="flex items-center gap-2">
-          <BrainCircuit className="h-4 w-4 text-blue-600" />
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">Recent AI &amp; Memory Activity</h2>
-            <p className="text-xs text-slate-500">Groq evaluations &amp; Hindsight recalls</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate('/memory-insights')}
-          className="text-xs font-medium text-blue-700 hover:text-blue-800"
-        >
-          Memory insights
-        </button>
-      </div>
-
-      <div className="divide-y divide-slate-100">
-        {activities.slice(0, 5).map((act) => (
-          <div
-            key={act.id}
-            onClick={() => act.invoiceId && navigate(`/review/${act.invoiceId}`)}
-            className="cursor-pointer px-5 py-3.5 transition-colors hover:bg-slate-50/70"
+    <section aria-label="Recent AI and memory timeline">
+      <SectionHeading
+        title="Hindsight & evaluation log"
+        subtitle="Recent Groq assessments and verified sign-offs"
+        action={
+          <button
+            type="button"
+            onClick={() => navigate('/memory-insights')}
+            className="text-[13px] font-medium text-accent hover:text-accent-hover hover:underline underline-offset-4"
           >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className={classNames(
-                    'h-2 w-2 rounded-full',
-                    act.type === 'critical'
-                      ? 'bg-red-600'
-                      : act.type === 'warning'
-                      ? 'bg-amber-500'
-                      : act.type === 'success'
-                      ? 'bg-emerald-600'
-                      : 'bg-blue-600'
-                  )}
-                />
-                <span className="text-xs font-semibold text-slate-900">{act.action}</span>
+            Memory insights
+          </button>
+        }
+      />
+
+      <ol className="mt-4 divide-y divide-rule border-t border-rule">
+        {activities.slice(0, 5).map((act) => {
+          const barClass =
+            act.type === 'critical'
+              ? 'border-l-status-hold'
+              : act.type === 'warning'
+              ? 'border-l-status-review'
+              : act.type === 'success'
+              ? 'border-l-status-approve'
+              : 'border-l-accent';
+
+          return (
+            <li
+              key={act.id}
+              onClick={() => act.invoiceId && navigate(`/review/${act.invoiceId}`)}
+              className={classNames(
+                'cursor-pointer py-3 transition-colors duration-150 hover:bg-paper-warm/70 sm:px-2 sm:-mx-2'
+              )}
+            >
+              <div className={classNames('border-l-2 pl-3', barClass)}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="text-[13px] font-medium text-ink">
+                    {act.action}
+                  </span>
+                  <span className="font-mono text-[11px] tabular-nums text-ink-subtle">
+                    {formatDateTime(act.timestamp)}
+                  </span>
+                </div>
+                <p className="mt-0.5 font-mono text-[11.5px] text-ink-muted">
+                  {act.invoiceNumber} · {act.vendor}
+                </p>
+                <p className="mt-1 text-[12.5px] text-ink-muted">{act.detail}</p>
               </div>
-              <span className="text-[11px] text-slate-400 tabular-nums">
-                {formatDateTime(act.timestamp)}
-              </span>
-            </div>
-            <p className="mt-1 text-xs font-medium text-slate-700">
-              {act.invoiceNumber} · {act.vendor}
-            </p>
-            <p className="mt-0.5 text-xs text-slate-500">{act.detail}</p>
-          </div>
-        ))}
-      </div>
-    </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }

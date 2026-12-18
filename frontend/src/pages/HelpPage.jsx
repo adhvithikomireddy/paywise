@@ -1,137 +1,162 @@
 import React from 'react';
 import { PageHeader } from '../components/layout/PageHeader';
+import { SectionHeading } from '../components/common/SectionHeading';
 import { StatusBadge } from '../components/common/StatusBadge';
+import { DataTable } from '../components/common/DataTable';
 
 const ENDPOINTS = [
-  { method: 'POST', path: '/api/invoices/upload', purpose: 'Upload supplier invoice PDF for backend extraction' },
-  { method: 'GET', path: '/api/invoices', purpose: 'Retrieve all invoices in the AP ledger' },
-  { method: 'GET', path: '/api/invoices/{id}', purpose: 'Fetch detailed invoice & extracted line items' },
-  { method: 'GET', path: '/api/exceptions', purpose: 'List invoices flagged for manual review' },
-  { method: 'GET', path: '/api/exceptions/{id}', purpose: 'Fetch single exception details' },
-  { method: 'POST', path: '/api/agent/analyze', purpose: 'Run Groq evaluation with Hindsight memory recall' },
-  { method: 'POST', path: '/api/exceptions/{id}/resolve', purpose: 'Submit verified human decision & retain feedback in Hindsight' },
-  { method: 'GET', path: '/api/vendors/{id}/history', purpose: 'Retrieve vendor invoice history and past issues' },
+  { id: '1', method: 'POST', path: '/api/invoices/upload', purpose: 'Upload supplier invoice PDF for backend extraction' },
+  { id: '2', method: 'GET', path: '/api/invoices', purpose: 'Retrieve all invoices in the AP ledger' },
+  { id: '3', method: 'GET', path: '/api/invoices/{id}', purpose: 'Fetch detailed invoice & extracted line items' },
+  { id: '4', method: 'GET', path: '/api/exceptions', purpose: 'List invoices flagged for manual review' },
+  { id: '5', method: 'GET', path: '/api/exceptions/{id}', purpose: 'Fetch single exception details' },
+  { id: '6', method: 'POST', path: '/api/agent/analyze', purpose: 'Run Groq evaluation with Hindsight memory recall' },
+  { id: '7', method: 'POST', path: '/api/exceptions/{id}/resolve', purpose: 'Submit verified human decision & retain feedback in Hindsight' },
+  { id: '8', method: 'GET', path: '/api/vendors/{id}/history', purpose: 'Retrieve vendor invoice history and past issues' },
+];
+
+const WORKFLOW_STEPS = [
+  {
+    num: '01',
+    title: 'Upload & Extraction',
+    detail:
+      'Finance uploads supplier PDFs under Upload Invoice. FastAPI extracts vendor metadata, line items, PO reference, and remittance ACH digits.',
+  },
+  {
+    num: '02',
+    title: 'Hindsight Memory Recall',
+    detail:
+      'Before scoring, the backend queries isolated vendor banks and shared company AP policies for past disputes, corrections, and sign-offs.',
+  },
+  {
+    num: '03',
+    title: 'Groq Structured Analysis',
+    detail:
+      'Groq reconciles the invoice against the Purchase Order and recalled Hindsight context to propose APPROVE, HOLD, or NEEDS_REVIEW.',
+  },
+  {
+    num: '04',
+    title: 'Human Sign-off & Retention',
+    detail:
+      'A finance reviewer records the final decision (Approve, Reject, or Escalate). The verdict commits to SQL first, then retains to Hindsight.',
+  },
 ];
 
 export function HelpPage() {
+  const endpointColumns = [
+    {
+      key: 'method',
+      label: 'Method',
+      render: (ep) => (
+        <span
+          className={
+            ep.method === 'POST'
+              ? 'font-mono text-xs font-semibold text-status-review'
+              : 'font-mono text-xs font-semibold text-accent'
+          }
+        >
+          {ep.method}
+        </span>
+      ),
+    },
+    {
+      key: 'path',
+      label: 'Endpoint',
+      render: (ep) => (
+        <span className="font-mono text-xs font-medium text-ink">{ep.path}</span>
+      ),
+    },
+    {
+      key: 'purpose',
+      label: 'Purpose',
+      render: (ep) => <span className="text-ink-muted">{ep.purpose}</span>,
+    },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="max-w-3xl space-y-10">
       <PageHeader
-        title="Help & Architecture Reference"
-        subtitle="PayWise AI Accounts Payable workflow, recommendation definitions, and confirmed FastAPI contract."
-        showDataBadge={false}
+        title="Help & Reference"
+        subtitle="How the AP exception workflow operates, verdict definitions, keyboard shortcuts, and FastAPI endpoints."
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Workflow Guide */}
-        <div className="rounded-lg border border-slate-200/90 bg-white p-5 shadow-card">
-          <h2 className="text-sm font-semibold text-slate-900">How PayWise AI Works</h2>
-          <ol className="mt-4 space-y-3 text-xs text-slate-600">
-            <li>
-              <strong className="text-slate-900">1. Upload &amp; Backend Extraction:</strong> Finance uploads supplier PDFs via <code className="font-mono">Upload Invoice</code>. FastAPI extracts vendor, line items, PO reference, and remittance bank details.
+      {/* 1. Workflow */}
+      <section aria-label="How PayWise AI works" className="border-t border-rule pt-6">
+        <SectionHeading title="How PayWise AI works" />
+        <ol className="mt-4 divide-y divide-rule border-y border-rule">
+          {WORKFLOW_STEPS.map((step) => (
+            <li key={step.num} className="flex items-baseline gap-4 py-3.5">
+              <span className="font-mono text-xs font-medium text-accent">{step.num}</span>
+              <div>
+                <p className="text-[13.5px] font-semibold text-ink">{step.title}</p>
+                <p className="mt-0.5 text-[13px] leading-relaxed text-ink-muted">
+                  {step.detail}
+                </p>
+              </div>
             </li>
-            <li>
-              <strong className="text-slate-900">2. Hindsight Memory Recall:</strong> Before evaluating, the backend retrieves past vendor issues, previous invoice corrections, company payment policies, and historical approval decisions.
-            </li>
-            <li>
-              <strong className="text-slate-900">3. Groq AI Analysis:</strong> Groq compares the invoice against the Purchase Order and recalled Hindsight context to output <code className="font-mono">APPROVE</code>, <code className="font-mono">HOLD</code>, or <code className="font-mono">NEEDS_REVIEW</code> with a risk score and explanation.
-            </li>
-            <li>
-              <strong className="text-slate-900">4. Human-in-the-Loop Resolution:</strong> A finance reviewer makes the final decision (Approve, Reject, or Request More Information), capturing actual cause and verification status.
-            </li>
-            <li>
-              <strong className="text-slate-900">5. Hindsight Retention:</strong> Verified reviewer feedback is stored back into Hindsight so future invoices from that vendor benefit from past experience.
-            </li>
-          </ol>
-        </div>
+          ))}
+        </ol>
+      </section>
 
-        {/* Recommendations & Shortcuts */}
-        <div className="space-y-6">
-          <div className="rounded-lg border border-slate-200/90 bg-white p-5 shadow-card">
-            <h2 className="text-sm font-semibold text-slate-900">Recommendation Definitions</h2>
-            <div className="mt-4 space-y-3 text-xs">
-              <div className="flex items-start gap-3">
-                <StatusBadge status="APPROVE" className="shrink-0" />
-                <p className="text-slate-600">
-                  Clean 3-way match with PO and no adverse Hindsight history or policy violations.
-                </p>
-              </div>
-              <div className="flex items-start gap-3">
-                <StatusBadge status="NEEDS_REVIEW" className="shrink-0" />
-                <p className="text-slate-600">
-                  Variance, surcharge, or historical vendor issue detected; human confirmation required before payment.
-                </p>
-              </div>
-              <div className="flex items-start gap-3">
-                <StatusBadge status="HOLD" className="shrink-0" />
-                <p className="text-slate-600">
-                  Critical control flag (e.g., unverified bank change, duplicate submission, missing PO &gt; policy threshold).
-                </p>
-              </div>
+      {/* 2. Verdict Definitions */}
+      <section aria-label="Recommendation definitions" className="border-t border-rule pt-6">
+        <SectionHeading title="Verdict definitions" />
+        <div className="mt-4 divide-y divide-rule border-y border-rule text-[13px]">
+          <div className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:gap-5">
+            <div className="w-32 shrink-0">
+              <StatusBadge status="APPROVE" />
             </div>
-          </div>
-
-          <div className="rounded-lg border border-slate-200/90 bg-white p-5 shadow-card">
-            <h2 className="text-sm font-semibold text-slate-900">Keyboard Shortcuts</h2>
-            <div className="mt-3 space-y-2 text-xs text-slate-600">
-              <div className="flex items-center justify-between">
-                <span>Focus Global Search</span>
-                <kbd className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px]">
-                  Ctrl + K
-                </kbd>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>Close Active Dialog</span>
-                <kbd className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px]">
-                  Esc
-                </kbd>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Confirmed API Contract Table */}
-        <div className="overflow-hidden rounded-lg border border-slate-200/90 bg-white shadow-card lg:col-span-2">
-          <div className="border-b border-slate-200 px-5 py-4">
-            <h2 className="text-sm font-semibold text-slate-900">
-              Confirmed Backend API Contract (Python FastAPI)
-            </h2>
-            <p className="text-xs text-slate-500">
-              Frontend service layer in <code className="font-mono">src/services/paywiseApi.js</code> maps strictly to these endpoints.
+            <p className="text-ink-muted">
+              Clean 3-way match with PO and no adverse Hindsight history or policy violations.
             </p>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th className="px-5 py-2.5">Method</th>
-                  <th className="px-4 py-2.5">Endpoint</th>
-                  <th className="px-5 py-2.5">Purpose</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {ENDPOINTS.map((ep) => (
-                  <tr key={ep.path}>
-                    <td className="px-5 py-3">
-                      <span
-                        className={
-                          ep.method === 'POST'
-                            ? 'rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-blue-700'
-                            : 'rounded bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-700'
-                        }
-                      >
-                        {ep.method}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 font-mono font-medium text-slate-900">{ep.path}</td>
-                    <td className="px-5 py-3 text-slate-600">{ep.purpose}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:gap-5">
+            <div className="w-32 shrink-0">
+              <StatusBadge status="NEEDS_REVIEW" />
+            </div>
+            <p className="text-ink-muted">
+              Variance, surcharge, or historical vendor issue detected; human confirmation required before release.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:gap-5">
+            <div className="w-32 shrink-0">
+              <StatusBadge status="HOLD" />
+            </div>
+            <p className="text-ink-muted">
+              Critical control flag such as an unverified bank change, duplicate submission, or missing PO above policy threshold.
+            </p>
           </div>
         </div>
-      </div>
+      </section>
+
+      {/* 3. Keyboard Shortcuts */}
+      <section aria-label="Keyboard shortcuts" className="border-t border-rule pt-6">
+        <SectionHeading title="Keyboard shortcuts" />
+        <div className="mt-4 divide-y divide-rule border-y border-rule text-[13px]">
+          <div className="flex items-center justify-between py-3">
+            <span className="text-ink-muted">Open command palette &amp; global search</span>
+            <kbd className="rounded-sm border border-rule-strong bg-paper-card px-2 py-0.5 font-mono text-[11px] text-ink">
+              Ctrl + K
+            </kbd>
+          </div>
+          <div className="flex items-center justify-between py-3">
+            <span className="text-ink-muted">Close command palette or active modal</span>
+            <kbd className="rounded-sm border border-rule-strong bg-paper-card px-2 py-0.5 font-mono text-[11px] text-ink">
+              Esc
+            </kbd>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Backend API Contract */}
+      <section aria-label="Backend API contract" className="border-t border-rule pt-6">
+        <SectionHeading
+          title="FastAPI endpoint contract"
+          subtitle="Mapped by src/services/paywiseApi.js"
+          className="mb-3"
+        />
+        <DataTable columns={endpointColumns} rows={ENDPOINTS} />
+      </section>
     </div>
   );
 }

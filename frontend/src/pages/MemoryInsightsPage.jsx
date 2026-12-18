@@ -1,96 +1,100 @@
 import React, { useState } from 'react';
-import {
-  BrainCircuit,
-  AlertOctagon,
-  FileEdit,
-  CheckCircle2,
-  BookOpen,
-  ArrowRight,
-  Sparkles,
-} from 'lucide-react';
 import { DEMO_MEMORY_INSIGHTS } from '../data/memoryInsights';
 import { useAppState } from '../context/AppStateContext';
 import { PageHeader } from '../components/layout/PageHeader';
-import { DemoDisclaimer } from '../components/common/DemoBanner';
-import { RiskBadge } from '../components/common/StatusBadge';
+import { Stat, StatStrip } from '../components/common/Stat';
+import { DataTable } from '../components/common/DataTable';
+import { RiskBadge, StatusBadge } from '../components/common/StatusBadge';
 import { formatCurrency, formatDate, classNames } from '../utils/formatters';
 
 const TABS = [
-  { id: 'influence', label: 'How Memory Influenced Decisions', icon: Sparkles },
-  { id: 'issues', label: 'Historical Vendor Issues', icon: AlertOctagon },
-  { id: 'corrections', label: 'Previous Corrections', icon: FileEdit },
-  { id: 'resolutions', label: 'Verified Resolutions', icon: CheckCircle2 },
-  { id: 'policies', label: 'Company Policies', icon: BookOpen },
+  { id: 'influence', label: 'Before & After Cases' },
+  { id: 'issues', label: 'Vendor Issues' },
+  { id: 'corrections', label: 'Invoice Corrections' },
+  { id: 'resolutions', label: 'Verified Resolutions' },
+  { id: 'policies', label: 'AP Policies' },
 ];
 
 export function MemoryInsightsPage() {
-  const { resolutionLogs, dataMode } = useAppState();
+  const { resolutionLogs } = useAppState();
   const [activeTab, setActiveTab] = useState('influence');
   const stats = DEMO_MEMORY_INSIGHTS.summaryStats;
 
+  const correctionColumns = [
+    {
+      key: 'invoiceNumber',
+      label: 'Invoice',
+      render: (c) => (
+        <span className="font-mono font-medium tabular-nums text-ink">
+          {c.invoiceNumber}
+        </span>
+      ),
+    },
+    {
+      key: 'vendor',
+      label: 'Vendor',
+      render: (c) => <span className="text-ink">{c.vendor}</span>,
+    },
+    {
+      key: 'originalAmount',
+      label: 'Original',
+      align: 'right',
+      render: (c) => (
+        <span className="font-mono tabular-nums text-ink-subtle line-through">
+          {formatCurrency(c.originalAmount)}
+        </span>
+      ),
+    },
+    {
+      key: 'correctedAmount',
+      label: 'Corrected',
+      align: 'right',
+      render: (c) => (
+        <span className="font-mono font-semibold tabular-nums text-status-approve">
+          {formatCurrency(c.correctedAmount)}
+        </span>
+      ),
+    },
+    {
+      key: 'actualCause',
+      label: 'Actual Cause',
+      render: (c) => <span className="font-medium text-ink">{c.actualCause}</span>,
+    },
+    {
+      key: 'correctionNote',
+      label: 'Resolution Note',
+      render: (c) => <span className="text-ink-muted">{c.correctionNote}</span>,
+    },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
-        title="Hindsight Memory Insights"
-        subtitle="See how long-term memory retains verified reviewer feedback and shapes future Groq invoice recommendations."
+        title="Hindsight Memory"
+        subtitle="How verified human decisions accumulate across vendor memory banks and alter subsequent risk scores."
       />
 
-      <DemoDisclaimer
-        text={
-          dataMode === 'demo'
-            ? 'Illustrative Hindsight Observability View: The memories, policy rules, and before/after examples below demonstrate the learning loop using sample data. Live memory queries run on the Python FastAPI backend.'
-            : 'Live Mode active: Policy and historical case studies below remain illustrative reference patterns alongside any live exception resolutions submitted in this session.'
-        }
-      />
+      {/* Ledger Summary Strip */}
+      <StatStrip className="lg:grid-cols-5">
+        <Stat
+          dominant
+          label="Memory-influenced rate"
+          value={stats.memoryInfluencedRate}
+          delta="Of reviewed exceptions"
+          deltaTone="approve"
+        />
+        <Stat label="Total memories" value={stats.totalMemories} />
+        <Stat label="Vendor issues" value={stats.vendorIssuesRecorded} />
+        <Stat
+          label="Verified resolutions"
+          value={stats.verifiedResolutions + resolutionLogs.length}
+        />
+        <Stat label="Active AP policies" value={stats.activePolicies} />
+      </StatStrip>
 
-      {/* Summary Strip */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-card">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-            Total Memories (Demo)
-          </p>
-          <p className="mt-1.5 text-xl font-semibold text-slate-900 tabular-nums">
-            {stats.totalMemories}
-          </p>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-card">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-            Vendor Issues
-          </p>
-          <p className="mt-1.5 text-xl font-semibold text-slate-900 tabular-nums">
-            {stats.vendorIssuesRecorded}
-          </p>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-card">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-            Verified Resolutions
-          </p>
-          <p className="mt-1.5 text-xl font-semibold text-slate-900 tabular-nums">
-            {stats.verifiedResolutions + resolutionLogs.length}
-          </p>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-card">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-            Active AP Policies
-          </p>
-          <p className="mt-1.5 text-xl font-semibold text-slate-900 tabular-nums">
-            {stats.activePolicies}
-          </p>
-        </div>
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-4 shadow-card col-span-2 lg:col-span-1">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-emerald-800">
-            Memory-Influenced Rate
-          </p>
-          <p className="mt-1.5 text-xl font-semibold text-emerald-900 tabular-nums">
-            {stats.memoryInfluencedRate}
-          </p>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-3">
+      {/* Editorial Tab Strip */}
+      <div className="flex flex-wrap gap-5 border-b border-rule">
         {TABS.map((tab) => {
-          const Icon = tab.icon;
           const active = activeTab === tab.id;
           return (
             <button
@@ -98,165 +102,119 @@ export function MemoryInsightsPage() {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={classNames(
-                'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                '-mb-px border-b-2 pb-2.5 text-[13px] transition-colors duration-150',
                 active
-                  ? 'bg-navy-900 text-white shadow-sm'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'border-accent font-semibold text-ink'
+                  : 'border-transparent text-ink-muted hover:text-ink'
               )}
             >
-              <Icon className="h-3.5 w-3.5" />
               {tab.label}
             </button>
           );
         })}
       </div>
 
-      {/* Tab Content */}
+      {/* 1. Before & After Editorial Feed */}
       {activeTab === 'influence' && (
-        <div className="space-y-4">
+        <div className="divide-y divide-rule border-b border-rule">
           {DEMO_MEMORY_INSIGHTS.influenceExamples.map((ex) => (
-            <div
-              key={ex.id}
-              className="rounded-lg border border-slate-200/90 bg-white p-5 shadow-card"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2">
-                  <BrainCircuit className="h-4 w-4 text-blue-600" />
-                  <span className="text-sm font-semibold text-slate-900 tabular-nums">
+            <article key={ex.id} className="py-6 first:pt-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-display text-xl font-medium tracking-tight text-ink">
+                  {ex.vendor} —{' '}
+                  <span className="font-mono text-base text-ink-muted">
                     {ex.invoiceNumber}
                   </span>
-                  <span className="text-xs text-slate-500">· {ex.vendor}</span>
-                </div>
-                <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800">
-                  Illustrative Memory Influence Case
+                </h2>
+                <span className="font-mono text-xs font-medium text-accent">
+                  {ex.outcomeImpact}
                 </span>
               </div>
 
-              <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-11 lg:items-center">
-                <div className="rounded-md border border-slate-200 bg-slate-50 p-3.5 lg:col-span-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    Without Hindsight (Stateless Check)
+              <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+                <div className="border-l-2 border-l-rule-strong pl-4">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-subtle">
+                    Without Hindsight (Stateless)
                   </p>
-                  <p className="mt-1.5 text-xs font-medium text-slate-800">{ex.withoutMemory}</p>
+                  <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-muted">
+                    {ex.withoutMemory}
+                  </p>
                 </div>
 
-                <div className="flex justify-center lg:col-span-1">
-                  <ArrowRight className="h-4 w-4 text-emerald-600" />
-                </div>
-
-                <div className="rounded-md border border-emerald-200 bg-emerald-50/50 p-3.5 lg:col-span-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
-                    With Hindsight Memory Context
+                <div className="border-l-2 border-l-accent pl-4">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-accent">
+                    With Hindsight Recall
                   </p>
-                  <p className="mt-1.5 text-xs font-semibold text-emerald-950">{ex.withMemory}</p>
+                  <p className="mt-1.5 text-[13.5px] font-medium leading-relaxed text-ink">
+                    {ex.withMemory}
+                  </p>
                 </div>
               </div>
 
-              <div className="mt-4 grid grid-cols-1 gap-3 text-xs md:grid-cols-2">
-                <div className="rounded border border-blue-100 bg-blue-50/40 p-3">
-                  <p className="font-semibold text-blue-950">Recalled Memory</p>
-                  <p className="mt-1 text-blue-900">{ex.recalledMemory}</p>
-                </div>
-                <div className="rounded border border-slate-200/80 bg-slate-50/70 p-3">
-                  <p className="font-semibold text-slate-900">Business Impact</p>
-                  <p className="mt-1 text-slate-600">{ex.outcomeImpact}</p>
-                </div>
-              </div>
-            </div>
+              <p className="mt-4 font-display text-[14px] italic text-ink-muted">
+                Source memory: &ldquo;{ex.recalledMemory}&rdquo;
+              </p>
+            </article>
           ))}
         </div>
       )}
 
+      {/* 2. Vendor Issues Editorial Feed */}
       {activeTab === 'issues' && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="divide-y divide-rule border-b border-rule">
           {DEMO_MEMORY_INSIGHTS.vendorIssues.map((iss) => (
-            <div
-              key={iss.id}
-              className="rounded-lg border border-slate-200/90 bg-white p-5 shadow-card"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-xs font-semibold text-slate-900">{iss.vendor}</span>
-                  <p className="text-[11px] text-slate-500">{iss.category}</p>
+            <article key={iss.id} className="py-5 first:pt-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <div className="flex flex-wrap items-baseline gap-2.5">
+                  <h2 className="font-display text-lg font-medium text-ink">
+                    {iss.vendor}
+                  </h2>
+                  <span className="text-[13px] text-ink-muted">{iss.category}</span>
                 </div>
                 <RiskBadge level={iss.severity} />
               </div>
-              <p className="mt-3 text-xs text-slate-700">{iss.summary}</p>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
-                <span>Invoices: {iss.impactedInvoices.join(', ')}</span>
-                <span>
-                  {iss.verifiedBy} · {formatDate(iss.recordedAt)}
-                </span>
-              </div>
-            </div>
+              <p className="mt-2 max-w-3xl text-[13.5px] leading-relaxed text-ink">
+                {iss.summary}
+              </p>
+              <p className="mt-2 font-mono text-[11.5px] text-ink-subtle">
+                Source invoices: {iss.impactedInvoices.join(', ')} · {iss.verifiedBy} ·{' '}
+                {formatDate(iss.recordedAt)}
+              </p>
+            </article>
           ))}
         </div>
       )}
 
+      {/* 3. Previous Corrections Ledger Table */}
       {activeTab === 'corrections' && (
-        <div className="overflow-hidden rounded-lg border border-slate-200/90 bg-white shadow-card">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th className="px-5 py-3">Invoice</th>
-                  <th className="px-4 py-3">Vendor</th>
-                  <th className="px-4 py-3 text-right">Original</th>
-                  <th className="px-4 py-3 text-right">Corrected</th>
-                  <th className="px-4 py-3">Actual Cause</th>
-                  <th className="px-5 py-3">Resolution Note</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {DEMO_MEMORY_INSIGHTS.previousCorrections.map((c) => (
-                  <tr key={c.id}>
-                    <td className="px-5 py-3.5 font-semibold text-slate-900 tabular-nums">
-                      {c.invoiceNumber}
-                    </td>
-                    <td className="px-4 py-3.5 text-slate-700">{c.vendor}</td>
-                    <td className="px-4 py-3.5 text-right text-slate-500 line-through tabular-nums">
-                      {formatCurrency(c.originalAmount)}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-semibold text-emerald-700 tabular-nums">
-                      {formatCurrency(c.correctedAmount)}
-                    </td>
-                    <td className="px-4 py-3.5 font-medium text-slate-800">{c.actualCause}</td>
-                    <td className="px-5 py-3.5 text-slate-600">{c.correctionNote}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <DataTable
+          columns={correctionColumns}
+          rows={DEMO_MEMORY_INSIGHTS.previousCorrections}
+        />
       )}
 
+      {/* 4. Verified Resolutions Feed */}
       {activeTab === 'resolutions' && (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {resolutionLogs.length > 0 && (
-            <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-4">
-              <h3 className="text-xs font-semibold text-blue-950">
-                Session Reviewer Decisions (Local UI State)
+            <div className="border-l-2 border-l-accent bg-paper-warm/70 px-4 py-3.5">
+              <h3 className="text-[13px] font-semibold text-ink">
+                Session reviewer sign-offs ({resolutionLogs.length})
               </h3>
-              <p className="mt-0.5 text-[11px] text-blue-800">
-                Recorded during this browser session. In Live Mode, these are sent to{' '}
-                <code className="font-mono">POST /api/exceptions/{'{id}'}/resolve</code>.
-              </p>
-              <div className="mt-3 space-y-2">
+              <div className="mt-2 divide-y divide-rule">
                 {resolutionLogs.map((log) => (
-                  <div
-                    key={log.id}
-                    className="rounded border border-blue-200 bg-white p-3 text-xs"
-                  >
+                  <div key={log.id} className="py-2 text-[12.5px]">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-900">
+                      <span className="font-mono font-medium text-ink">
                         {log.invoiceNumber} · {log.vendorName}
                       </span>
-                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800">
+                      <span className="font-mono text-[11px] text-ink-muted">
                         {log.decision} · {log.verification_status}
                       </span>
                     </div>
-                    <p className="mt-1 text-slate-700">
-                      <strong>Cause:</strong> {log.actual_cause} — {log.resolution_notes}
+                    <p className="mt-1 text-ink-muted">
+                      <strong className="text-ink">Cause:</strong> {log.actual_cause} —{' '}
+                      {log.resolution_notes}
                     </p>
                   </div>
                 ))}
@@ -264,68 +222,67 @@ export function MemoryInsightsPage() {
             </div>
           )}
 
-          <div className="space-y-3">
+          <div className="divide-y divide-rule border-b border-rule">
             {DEMO_MEMORY_INSIGHTS.verifiedResolutions.map((res) => (
-              <div
-                key={res.id}
-                className="rounded-lg border border-slate-200/90 bg-white p-5 shadow-card text-xs"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-slate-900 tabular-nums">
+              <article key={res.id} className="py-5 first:pt-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="font-mono text-[13px] font-semibold text-ink tabular-nums">
                       {res.invoiceNumber}
                     </span>
-                    <span className="text-slate-500">· {res.vendor}</span>
-                    <span
-                      className={classNames(
-                        'whitespace-nowrap rounded border px-2 py-0.5 text-[11px] font-medium',
+                    <span className="text-[13.5px] font-medium text-ink">{res.vendor}</span>
+                    <StatusBadge
+                      status={
                         res.decision.toLowerCase().includes('reject')
-                          ? 'border-red-200 bg-red-50 text-red-700'
-                          : res.decision.toLowerCase().includes('correction')
-                          ? 'border-amber-200 bg-amber-50 text-amber-800'
-                          : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      )}
-                    >
-                      {res.decision}
-                    </span>
+                          ? 'HOLD'
+                          : res.decision.toLowerCase().includes('correction') ||
+                            res.decision.toLowerCase().includes('held')
+                          ? 'NEEDS_REVIEW'
+                          : 'APPROVED'
+                      }
+                      label={res.decision}
+                    />
                   </div>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="font-mono text-[11px] text-ink-subtle">
                     {res.verificationStatus} · {formatDate(res.resolvedAt)}
                   </span>
                 </div>
-                <p className="mt-2 text-slate-700">
-                  <strong>Actual Cause:</strong> {res.actualCause}
+                <p className="mt-2 text-[13px] text-ink-muted">
+                  <strong className="font-medium text-ink">Actual cause:</strong>{' '}
+                  {res.actualCause}
                 </p>
-                <p className="mt-1.5 rounded border border-slate-100 bg-slate-50 px-3 py-2 text-slate-700">
-                  <strong>Retained Lesson (Illustrative):</strong> {res.retainedLesson}
-                </p>
-              </div>
+                <blockquote className="mt-2 border-l-2 border-l-rule-strong pl-3 font-display text-[14px] italic text-ink">
+                  &ldquo;{res.retainedLesson}&rdquo;
+                </blockquote>
+              </article>
             ))}
           </div>
         </div>
       )}
 
+      {/* 5. AP Policies Editorial Feed */}
       {activeTab === 'policies' && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="divide-y divide-rule border-b border-rule">
           {DEMO_MEMORY_INSIGHTS.companyPolicies.map((pol) => (
-            <div
-              key={pol.id}
-              className="rounded-lg border border-slate-200/90 bg-white p-5 shadow-card text-xs"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="rounded bg-blue-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-blue-900">
+            <article key={pol.id} className="py-5 first:pt-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex flex-wrap items-baseline gap-2.5">
+                  <span className="font-mono text-xs font-semibold text-accent">
                     {pol.code}
                   </span>
-                  <h3 className="text-sm font-semibold text-slate-900">{pol.title}</h3>
+                  <h2 className="font-display text-lg font-medium text-ink">
+                    {pol.title}
+                  </h2>
                 </div>
-                <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                  {pol.threshold}
-                </span>
+                <span className="font-mono text-xs text-ink-muted">{pol.threshold}</span>
               </div>
-              <p className="mt-2.5 leading-relaxed text-slate-600">{pol.rule}</p>
-              <p className="mt-3 text-[11px] text-slate-400">Policy Owner: {pol.owner}</p>
-            </div>
+              <p className="mt-1.5 max-w-3xl text-[13.5px] leading-relaxed text-ink-muted">
+                {pol.rule}
+              </p>
+              <p className="mt-2 font-mono text-[11px] text-ink-subtle">
+                Owner: {pol.owner}
+              </p>
+            </article>
           ))}
         </div>
       )}

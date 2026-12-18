@@ -1,76 +1,74 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, AlertTriangle } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { RiskBadge, StatusBadge } from '../common/StatusBadge';
+import { SectionHeading } from '../common/SectionHeading';
 import { formatCurrency } from '../../utils/formatters';
 
 export function AttentionRequiredList({ invoices }) {
   const navigate = useNavigate();
+
+  // Sorted by amount at risk descending as specified in the Ledger design
   const flagged = invoices
     .filter((i) => ['HOLD', 'NEEDS_REVIEW'].includes(i.status))
-    .sort((a, b) => (b.riskScore || 0) - (a.riskScore || 0))
-    .slice(0, 4);
+    .sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))
+    .slice(0, 5);
 
   return (
-    <div className="rounded-lg border border-slate-200/90 bg-white shadow-card">
-      <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-4">
-        <div className="flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">AI Attention Required</h2>
-            <p className="text-xs text-slate-500">Invoices flagged by Groq + Hindsight checks</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate('/exceptions')}
-          className="text-xs font-medium text-emerald-700 hover:text-emerald-800"
-        >
-          View all exceptions
-        </button>
-      </div>
+    <section aria-label="Needs your attention">
+      <SectionHeading
+        title="Needs your attention"
+        subtitle="Open holds and review items ranked by dollar exposure"
+        action={
+          <button
+            type="button"
+            onClick={() => navigate('/exceptions')}
+            className="text-[13px] font-medium text-accent hover:text-accent-hover hover:underline underline-offset-4"
+          >
+            All exceptions
+          </button>
+        }
+      />
 
-      <div className="divide-y divide-slate-100">
+      <div className="mt-4 divide-y divide-rule border-y border-rule">
         {flagged.length === 0 ? (
-          <div className="px-5 py-8 text-center text-xs text-slate-500">
-            No flagged invoices currently require manual review.
+          <div className="py-8 text-center text-[13px] text-ink-muted">
+            No flagged invoices are awaiting manual review.
           </div>
         ) : (
           flagged.map((inv) => (
             <div
               key={inv.id}
-              className="flex flex-col justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center"
+              onClick={() => navigate(`/review/${inv.id}`)}
+              className="group flex cursor-pointer flex-col justify-between gap-3 py-3.5 transition-colors duration-150 hover:bg-paper-warm/70 sm:flex-row sm:items-center sm:px-2 sm:-mx-2"
             >
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-900 tabular-nums">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="font-mono text-[13px] font-semibold tabular-nums text-ink">
                     {inv.invoiceNumber}
                   </span>
-                  <span className="text-xs text-slate-500">· {inv.vendorName}</span>
+                  <span className="text-[13px] text-ink-muted">{inv.vendorName}</span>
                   <StatusBadge status={inv.status} />
                   <RiskBadge level={inv.riskLevel} score={inv.riskScore} />
                 </div>
-                <p className="mt-1 truncate text-xs text-slate-600">
+                <p className="mt-1 truncate text-[12.5px] text-ink-muted">
                   {inv.exceptionSummary || inv.exceptionCategory}
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-3">
-                <span className="text-sm font-semibold text-slate-900 tabular-nums">
+
+              <div className="flex shrink-0 items-center gap-4">
+                <span className="font-mono text-sm font-semibold tabular-nums text-ink">
                   {formatCurrency(inv.amount)}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => navigate(`/review/${inv.id}`)}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:border-emerald-600 hover:text-emerald-700"
-                >
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-accent opacity-80 transition-opacity group-hover:opacity-100">
                   Review
-                  <ArrowRight className="h-3 w-3" />
-                </button>
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+                </span>
               </div>
             </div>
           ))
         )}
       </div>
-    </div>
+    </section>
   );
 }

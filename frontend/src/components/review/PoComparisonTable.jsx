@@ -1,6 +1,6 @@
 import React from 'react';
-import { CheckCircle2, AlertTriangle, XCircle, Info } from 'lucide-react';
 import { formatCurrency, classNames } from '../../utils/formatters';
+import { StatusStamp } from '../common/StatusStamp';
 
 export function PoComparisonTable({ invoice }) {
   const lineItems = invoice?.lineItems || [];
@@ -21,164 +21,187 @@ export function PoComparisonTable({ invoice }) {
       : null;
 
   return (
-    <section
-      aria-label="Purchase Order Comparison"
-      className="rounded-lg border border-slate-200/90 bg-white shadow-card"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3.5">
+    <section aria-label="Purchase Order Comparison" className="pt-2">
+      {/* Header & Totals Strip */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-rule-strong pb-3">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900">Purchase Order Comparison</h2>
-          <p className="text-xs text-slate-500">
-            Extracted invoice lines reconciled against{' '}
-            <span className="font-mono font-medium text-slate-700">
+          <h2 className="font-display text-lg font-medium tracking-tight text-ink">
+            PO vs. Invoice Redline
+          </h2>
+          <p className="mt-0.5 text-[13px] text-ink-muted">
+            Line-by-line reconciliation against{' '}
+            <span className="font-mono text-xs font-medium text-ink">
               {invoice.poNumber && invoice.poNumber !== '—' ? invoice.poNumber : 'No PO Referenced'}
             </span>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
-          <div className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1">
-            <span className="text-slate-500">Extracted Inv: </span>
-            <span className="font-semibold text-slate-900">
-              {formatCurrency(invoice.amount)}
-            </span>
-          </div>
-          <div className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1">
-            <span className="text-slate-500">PO Authorized: </span>
-            <span className="font-semibold text-slate-900">
+        <div className="flex flex-wrap items-baseline gap-6 text-[13px] tabular-nums">
+          <div>
+            <span className="block text-[11px] text-ink-subtle">PO Authorized</span>
+            <span
+              className={classNames(
+                'font-mono text-sm',
+                totalVariance !== 0 ? 'text-ink-subtle line-through' : 'font-medium text-ink'
+              )}
+            >
               {poAmount !== null && poAmount !== undefined ? formatCurrency(poAmount) : 'None'}
             </span>
           </div>
-          <div
-            className={classNames(
-              'rounded-md border px-2.5 py-1 font-semibold',
-              totalVariance === 0
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-amber-200 bg-amber-50 text-amber-900'
-            )}
-          >
-            Net Variance:{' '}
-            {totalVariance > 0
-              ? `+${formatCurrency(totalVariance)}`
-              : formatCurrency(totalVariance)}
-            {variancePct && totalVariance !== 0
-              ? ` (${totalVariance > 0 ? '+' : ''}${variancePct}%)`
-              : ''}
+          <div>
+            <span className="block text-[11px] text-ink-subtle">Invoice Billed</span>
+            <span className="font-mono text-sm font-semibold text-ink">
+              {formatCurrency(invoice.amount)}
+            </span>
+          </div>
+          <div>
+            <span className="block text-[11px] text-ink-subtle">Net Variance</span>
+            <span
+              className={classNames(
+                'font-mono text-sm font-semibold',
+                totalVariance === 0 ? 'text-status-approve' : 'text-status-hold'
+              )}
+            >
+              {totalVariance > 0
+                ? `+${formatCurrency(totalVariance)}`
+                : formatCurrency(totalVariance)}
+              {variancePct && totalVariance !== 0
+                ? ` (${totalVariance > 0 ? '+' : ''}${variancePct}%)`
+                : ''}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Discrepancies Found Callout */}
-      <div className="border-b border-slate-100 px-5 py-3">
+      {/* Discrepancy Annotation */}
+      <div className="my-4">
         {hasLineDiscrepancy ? (
-          <div className="flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-950">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-            <div>
-              <span className="font-semibold">
-                Discrepancies Found ({varianceCount + unmatchedCount} line item
-                {varianceCount + unmatchedCount === 1 ? '' : 's'}):{' '}
-              </span>
-              <span>
-                {invoice.exceptionSummary ||
-                  `Extracted invoice total differs from PO by ${formatCurrency(totalVariance)}.`}
-              </span>
-            </div>
+          <div className="border-l-2 border-l-status-hold bg-status-hold-bg/60 px-3.5 py-2.5 text-[13px] text-ink">
+            <span className="font-semibold text-status-hold">
+              {varianceCount + unmatchedCount} line item
+              {varianceCount + unmatchedCount === 1 ? '' : 's'} out of tolerance:{' '}
+            </span>
+            <span className="text-ink-muted">
+              {invoice.exceptionSummary ||
+                `Extracted invoice total differs from PO by ${formatCurrency(totalVariance)}.`}
+            </span>
           </div>
         ) : hasControlException ? (
-          <div className="flex items-start gap-2.5 rounded-md border border-red-200 bg-red-50/70 px-3.5 py-2.5 text-xs text-red-950">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-            <div>
-              <span className="font-semibold">
-                Control Discrepancy Flagged (PO Amounts Match):{' '}
-              </span>
-              <span>{invoice.exceptionSummary}</span>
-            </div>
+          <div className="border-l-2 border-l-status-hold bg-status-hold-bg/60 px-3.5 py-2.5 text-[13px] text-ink">
+            <span className="font-semibold text-status-hold">
+              Control discrepancy (PO amounts match):{' '}
+            </span>
+            <span className="text-ink-muted">{invoice.exceptionSummary}</span>
           </div>
         ) : (
-          <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50/60 px-3.5 py-2 text-xs text-emerald-900">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-            <span>
-              <strong>No Discrepancies Found:</strong> Extracted invoice quantities, unit prices, and tax match PO-authorized totals.
+          <div className="border-l-2 border-l-status-approve bg-status-approve-bg/60 px-3.5 py-2 text-[13px] text-ink">
+            <span className="font-semibold text-status-approve">Clean 3-way match: </span>
+            <span className="text-ink-muted">
+              Quantities, unit prices, and tax match PO-authorized totals.
             </span>
           </div>
         )}
       </div>
 
+      {/* Redlined Ledger Table */}
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-xs">
+        <table className="w-full border-collapse text-left text-[13px]">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              <th className="px-4 py-2.5">Line Item Description</th>
-              <th className="whitespace-nowrap px-3 py-2.5 text-right">Extracted Invoice</th>
-              <th className="whitespace-nowrap px-3 py-2.5 text-right">Purchase Order</th>
-              <th className="whitespace-nowrap px-3 py-2.5 text-right">Variance</th>
-              <th className="whitespace-nowrap px-4 py-2.5 text-right">Match</th>
+            <tr className="border-b border-rule-strong text-[12px] font-medium text-ink-muted">
+              <th className="py-2.5 pr-3 font-medium">Line Description</th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium">PO Value</th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium">Invoice Billed</th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium">Difference</th>
+              <th className="whitespace-nowrap py-2.5 pl-3 text-right font-medium">Status</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-rule">
             {lineItems.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-5 py-6 text-center text-slate-500">
+                <td colSpan={5} className="py-8 text-center text-[13px] text-ink-muted">
                   No extracted line items available for this invoice.
                 </td>
               </tr>
             ) : (
-              lineItems.map((li) => (
-                <tr
-                  key={li.id}
-                  className={classNames(
-                    li.matchStatus === 'UNMATCHED'
-                      ? 'bg-red-50/30'
-                      : li.matchStatus === 'VARIANCE'
-                      ? 'bg-amber-50/30'
-                      : ''
-                  )}
-                >
-                  <td className="px-4 py-3 font-medium text-slate-900">{li.description}</td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
-                    <div className="font-semibold text-slate-900">
-                      {formatCurrency(li.invoiceTotal)}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {li.invoiceQty} × {formatCurrency(li.invoiceUnitPrice)}
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
-                    <div className="font-medium text-slate-700">
-                      {li.poTotal > 0 ? formatCurrency(li.poTotal) : '—'}
-                    </div>
-                    <div className="text-[11px] text-slate-400">
-                      {li.poQty > 0 ? `${li.poQty} × ${formatCurrency(li.poUnitPrice)}` : 'Not on PO'}
-                    </div>
-                  </td>
-                  <td
+              lineItems.map((li) => {
+                const isMatched = li.matchStatus === 'MATCHED';
+                const isUnmatched = li.matchStatus === 'UNMATCHED';
+                const hasDiff = !isMatched || (li.variance && li.variance !== 0);
+
+                return (
+                  <tr
+                    key={li.id}
                     className={classNames(
-                      'whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums',
-                      li.variance > 0 ? 'text-red-700' : 'text-emerald-700'
+                      'transition-colors',
+                      isUnmatched
+                        ? 'bg-status-hold-bg/35'
+                        : !isMatched
+                        ? 'bg-status-review-bg/35'
+                        : ''
                     )}
                   >
-                    {li.variance > 0 ? `+${formatCurrency(li.variance)}` : '$0.00'}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right">
-                    {li.matchStatus === 'MATCHED' ? (
-                      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
-                        <CheckCircle2 className="h-3 w-3" />
-                        Matched
+                    <td
+                      className={classNames(
+                        'py-3 pr-3 align-top',
+                        isMatched ? 'text-ink-muted' : 'font-medium text-ink'
+                      )}
+                    >
+                      <div>{li.description}</div>
+                      {!isMatched && (
+                        <div className="mt-0.5 font-mono text-[11px] text-ink-subtle">
+                          {li.poQty > 0
+                            ? `PO: ${li.poQty} × ${formatCurrency(li.poUnitPrice)} -> Inv: ${li.invoiceQty} × ${formatCurrency(li.invoiceUnitPrice)}`
+                            : `Uncontracted charge (${li.invoiceQty} × ${formatCurrency(li.invoiceUnitPrice)})`}
+                        </div>
+                      )}
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-3 text-right align-top font-mono tabular-nums">
+                      {li.poTotal > 0 ? (
+                        <span
+                          className={classNames(
+                            hasDiff
+                              ? 'text-ink-subtle line-through'
+                              : 'text-ink-muted'
+                          )}
+                        >
+                          {formatCurrency(li.poTotal)}
+                        </span>
+                      ) : (
+                        <span className="text-ink-subtle line-through">$0.00</span>
+                      )}
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-3 text-right align-top font-mono tabular-nums">
+                      <span
+                        className={classNames(
+                          hasDiff ? 'font-semibold text-ink' : 'text-ink-muted'
+                        )}
+                      >
+                        {formatCurrency(li.invoiceTotal)}
                       </span>
-                    ) : li.matchStatus === 'VARIANCE' ? (
-                      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                        <AlertTriangle className="h-3 w-3" />
-                        Variance
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700">
-                        <XCircle className="h-3 w-3" />
-                        Unmatched
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-3 text-right align-top font-mono tabular-nums">
+                      {li.variance > 0 ? (
+                        <span className="font-semibold text-status-hold">
+                          +{formatCurrency(li.variance)}
+                        </span>
+                      ) : li.variance < 0 ? (
+                        <span className="font-semibold text-status-hold">
+                          {formatCurrency(li.variance)}
+                        </span>
+                      ) : (
+                        <span className="text-ink-subtle">—</span>
+                      )}
+                    </td>
+
+                    <td className="whitespace-nowrap py-3 pl-3 text-right align-top">
+                      <StatusStamp status={li.matchStatus} variant="bar" />
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

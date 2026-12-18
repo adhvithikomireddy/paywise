@@ -1,18 +1,12 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  FileText,
-  Clock,
-  AlertTriangle,
-  DollarSign,
-  UploadCloud,
-  ShieldCheck,
-  ArrowUpRight,
-} from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { useAppState } from '../context/AppStateContext';
 import { PageHeader } from '../components/layout/PageHeader';
-import { KpiCard } from '../components/common/KpiCard';
-import { DemoDisclaimer } from '../components/common/DemoBanner';
+import { Stat, StatStrip } from '../components/common/Stat';
+import { Button } from '../components/common/Button';
+import { SectionHeading } from '../components/common/SectionHeading';
+import { DataTable } from '../components/common/DataTable';
 import { StatusBadge, RiskBadge } from '../components/common/StatusBadge';
 import { InvoiceActivityChart } from '../components/dashboard/InvoiceActivityChart';
 import { StatusDistributionCard } from '../components/dashboard/StatusDistributionCard';
@@ -24,150 +18,179 @@ export function OverviewPage() {
   const navigate = useNavigate();
   const { invoices, aiActivity, metrics } = useAppState();
 
+  const amountAtRisk = useMemo(
+    () =>
+      invoices
+        .filter((i) => ['HOLD', 'NEEDS_REVIEW'].includes(i.status))
+        .reduce((sum, i) => sum + (Number(i.amount) || 0), 0),
+    [invoices]
+  );
+
+  const recentColumns = [
+    {
+      key: 'invoiceNumber',
+      label: 'Invoice',
+      render: (inv) => (
+        <span className="font-mono font-medium tabular-nums text-ink">
+          {inv.invoiceNumber}
+        </span>
+      ),
+    },
+    {
+      key: 'vendorName',
+      label: 'Vendor',
+      render: (inv) => <span className="text-ink">{inv.vendorName}</span>,
+    },
+    {
+      key: 'dueDate',
+      label: 'Due Date',
+      render: (inv) => (
+        <span className="font-mono text-xs tabular-nums text-ink-muted">
+          {formatDate(inv.dueDate)}
+        </span>
+      ),
+    },
+    {
+      key: 'poNumber',
+      label: 'PO Ref',
+      render: (inv) => (
+        <span className="font-mono text-xs text-ink-muted">
+          {inv.poNumber || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'amount',
+      label: 'Amount',
+      align: 'right',
+      render: (inv) => (
+        <span className="font-mono font-semibold tabular-nums text-ink">
+          {formatCurrency(inv.amount, inv.currency)}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (inv) => <StatusBadge status={inv.status} />,
+    },
+    {
+      key: 'riskLevel',
+      label: 'Risk',
+      render: (inv) => <RiskBadge level={inv.riskLevel} score={inv.riskScore} />,
+    },
+    {
+      key: 'action',
+      label: '',
+      align: 'right',
+      render: (inv) => (
+        <span className="text-xs font-medium text-accent opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+          Inspect →
+        </span>
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <PageHeader
-        title="Accounts Payable Overview"
-        subtitle="Monitor incoming supplier invoices, Groq risk assessments, and Hindsight-assisted exception resolution."
+        title="Accounts Payable Ledger"
+        subtitle="Review flagged vendor invoices, reconcile purchase orders, and release cleared payables."
         actions={
           <>
-            <button
-              type="button"
-              onClick={() => navigate('/upload')}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-            >
-              <UploadCloud className="h-3.5 w-3.5" />
+            <Button variant="secondary" onClick={() => navigate('/upload')}>
               Upload Invoice
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/review')}
-              className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white shadow-sm hover:bg-emerald-700"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
+            </Button>
+            <Button variant="primary" onClick={() => navigate('/review')}>
               Open AI Review
-            </button>
+            </Button>
           </>
         }
       />
 
-      <DemoDisclaimer />
+      {/* Editorial Headline Summary + Ledger Metrics Strip */}
+      <section aria-label="Payables summary">
+        <p className="mb-4 font-display text-xl leading-snug text-ink sm:text-[22px]">
+          {metrics.flaggedInvoices > 0 ? (
+            <>
+              <span className="font-medium text-status-hold tabular-nums">
+                {formatCurrency(amountAtRisk)}
+              </span>{' '}
+              across {metrics.flaggedInvoices} flagged invoice
+              {metrics.flaggedInvoices === 1 ? '' : 's'} is held for finance review before payment release.
+            </>
+          ) : (
+            'All active invoices have cleared deterministic PO checks and Hindsight history.'
+          )}
+        </p>
 
-      {/* KPI Grid */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          title="Total Invoices"
-          value={metrics.totalInvoices}
-          subtitle="Active ledger cycle"
-          icon={FileText}
-          tone="blue"
-          trend={{ label: '+12% vs Nov', positive: true }}
-        />
-        <KpiCard
-          title="Pending Approvals"
-          value={metrics.pendingApprovals}
-          subtitle="Awaiting finance sign-off"
-          icon={Clock}
-          tone="amber"
-        />
-        <KpiCard
-          title="Flagged Invoices"
-          value={metrics.flaggedInvoices}
-          subtitle="Hold or manual review"
-          icon={AlertTriangle}
-          tone="red"
-          trend={{ label: 'Hindsight active', positive: false }}
-        />
-        <KpiCard
-          title="Total Payables"
-          value={formatCurrency(metrics.totalPayables)}
-          subtitle="Excludes rejected duplicates"
-          icon={DollarSign}
-          tone="emerald"
-        />
-      </div>
+        <StatStrip>
+          <Stat
+            dominant
+            label="Amount at risk"
+            value={formatCurrency(amountAtRisk)}
+            delta={`${metrics.flaggedInvoices} flagged for hold or review`}
+            deltaTone={metrics.flaggedInvoices > 0 ? 'hold' : 'approve'}
+          />
+          <Stat
+            label="Pending sign-off"
+            value={metrics.pendingApprovals}
+            delta="Awaiting controller approval"
+          />
+          <Stat
+            label="Active payables"
+            value={formatCurrency(metrics.totalPayables)}
+            delta="Excludes rejected duplicates"
+          />
+          <Stat
+            label="Invoices in cycle"
+            value={metrics.totalInvoices}
+            delta="+12% vs November"
+            deltaTone="approve"
+          />
+        </StatStrip>
+      </section>
 
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <InvoiceActivityChart />
-        </div>
-        <div>
+      {/* Full-width Minimal Activity Chart directly on Paper */}
+      <InvoiceActivityChart />
+
+      {/* Needs Your Attention (sorted by amount at risk) */}
+      <AttentionRequiredList invoices={invoices} />
+
+      {/* Queue Breakdown & Quiet Hindsight Timeline */}
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+        <div className="lg:col-span-5">
           <StatusDistributionCard invoices={invoices} />
         </div>
-      </div>
-
-      {/* Attention & AI Activity Row */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <AttentionRequiredList invoices={invoices} />
-        <RecentAiActivity activities={aiActivity} />
-      </div>
-
-      {/* Recent Invoices Table */}
-      <div className="rounded-lg border border-slate-200/90 bg-white shadow-card">
-        <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-4">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">Recent Invoices</h2>
-            <p className="text-xs text-slate-500">Latest supplier submissions and AI risk status</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate('/invoices')}
-            className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:text-emerald-800"
-          >
-            All invoices
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                <th className="px-5 py-3">Invoice</th>
-                <th className="px-4 py-3">Vendor</th>
-                <th className="px-4 py-3">Due Date</th>
-                <th className="px-4 py-3">PO Number</th>
-                <th className="px-4 py-3 text-right">Amount</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Risk</th>
-                <th className="px-5 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {invoices.slice(0, 5).map((inv) => (
-                <tr key={inv.id} className="transition-colors hover:bg-slate-50/70">
-                  <td className="px-5 py-3.5 font-medium text-slate-900 tabular-nums">
-                    {inv.invoiceNumber}
-                  </td>
-                  <td className="px-4 py-3.5 text-slate-700">{inv.vendorName}</td>
-                  <td className="px-4 py-3.5 text-slate-500 tabular-nums">
-                    {formatDate(inv.dueDate)}
-                  </td>
-                  <td className="px-4 py-3.5 font-mono text-slate-600">{inv.poNumber}</td>
-                  <td className="px-4 py-3.5 text-right font-semibold text-slate-900 tabular-nums">
-                    {formatCurrency(inv.amount)}
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <StatusBadge status={inv.status} />
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <RiskBadge level={inv.riskLevel} score={inv.riskScore} />
-                  </td>
-                  <td className="px-5 py-3.5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/review/${inv.id}`)}
-                      className="font-medium text-emerald-700 hover:text-emerald-800"
-                    >
-                      Inspect
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="lg:col-span-7">
+          <RecentAiActivity activities={aiActivity} />
         </div>
       </div>
+
+      {/* Recent Submissions Ledger Table */}
+      <section aria-label="Recent invoices">
+        <SectionHeading
+          title="Recent submissions"
+          subtitle="Latest vendor PDFs entering the review ledger"
+          className="mb-3"
+          action={
+            <button
+              type="button"
+              onClick={() => navigate('/invoices')}
+              className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:text-accent-hover hover:underline underline-offset-4"
+            >
+              Full ledger
+              <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+            </button>
+          }
+        />
+
+        <DataTable
+          columns={recentColumns}
+          rows={invoices.slice(0, 5)}
+          onRowClick={(inv) => navigate(`/review/${inv.id}`)}
+        />
+      </section>
     </div>
   );
 }
