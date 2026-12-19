@@ -10,10 +10,12 @@ from app.models.invoice import Invoice
 from app.models.resolution import Resolution
 from app.schemas.resolution import ResolutionRequest
 from app.services.hindsight_service import HindsightService
-from app.utils.exceptions import NotFoundError
+from app.utils.exceptions import ConflictError, NotFoundError
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
+
+OPEN_EXCEPTION_STATUSES = ("OPEN", "UNDER_REVIEW", "NEEDS_MORE_INFORMATION")
 
 _DECISION_STATUS_MAP = {
     "approved": ("RESOLVED", "APPROVED"),
@@ -47,6 +49,22 @@ def resolve_exception(
     exc_status, inv_status = _DECISION_STATUS_MAP[payload.decision]
 
     try:
+        # Atomically transition status only if exception is still in an open/re-resolvable state.
+        # Prevents concurrent double-clicks from creating duplicate Resolution rows.
+        updated_rows = (
+            db.query(InvoiceException)
+            .filter(
+                InvoiceException.id == exception_id,
+                InvoiceException.status.in_(OPEN_EXCEPTION_STATUSES),
+            )
+            .update({InvoiceException.status: exc_status}, synchronize_session=False)
+        )
+        if updated_rows == 0:
+            db.rollback()
+            raise ConflictError(
+                f"Exception '{exception_id}' is already resolved or rejected and cannot be resolved again."
+            )
+
         resolution = Resolution(
             exception_id=exc.id,
             decision=payload.decision,
@@ -59,8 +77,6 @@ def resolve_exception(
         )
         db.add(resolution)
 
-        exc.status = exc_status
-
         # Update invoice status only if no other open/active exceptions remain when approving
         if payload.decision == "approved":
             other_open = (
@@ -68,7 +84,7 @@ def resolve_exception(
                 .filter(
                     InvoiceException.invoice_id == invoice.id,
                     InvoiceException.id != exc.id,
-                    InvoiceException.status.in_(["OPEN", "UNDER_REVIEW", "NEEDS_MORE_INFORMATION"]),
+                    InvoiceException.status.in_(OPEN_EXCEPTION_STATUSES),
                 )
                 .count()
             )
@@ -81,6 +97,8 @@ def resolve_exception(
         db.refresh(resolution)
         db.refresh(exc)
         db.refresh(invoice)
+    except ConflictError:
+        raise
     except Exception:
         db.rollback()
         logger.exception("Failed to persist resolution for exception %s", exception_id)

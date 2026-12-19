@@ -2,9 +2,10 @@
 
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -28,12 +29,12 @@ class Invoice(Base):
     vendor_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     invoice_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
     due_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    subtotal: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
-    tax: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
-    total_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    subtotal: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    tax: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
     currency: Mapped[str] = mapped_column(String(10), nullable=False, default="USD")
     po_number: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
-    po_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    po_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     department: Mapped[str | None] = mapped_column(String(128), nullable=True)
     cost_center: Mapped[str | None] = mapped_column(String(128), nullable=True)
     payment_terms: Mapped[str | None] = mapped_column(String(64), nullable=True)

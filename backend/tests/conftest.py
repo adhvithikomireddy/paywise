@@ -50,6 +50,7 @@ def client(db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     upload_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("UPLOAD_DIR", str(upload_dir))
     # Keep FastAPI TestClient unit tests isolated from developer .env credentials.
+    monkeypatch.setenv("PAYWISE_API_KEY", "")
     monkeypatch.setenv("GROQ_API_KEY", "")
     monkeypatch.setenv("HINDSIGHT_ENABLED", "false")
     monkeypatch.setenv("HINDSIGHT_API_KEY", "")

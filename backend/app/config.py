@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     tesseract_cmd: str = ""
 
     # Upload & Security
+    paywise_api_key: str = ""
     max_upload_size_mb: int = Field(default=10, ge=1, le=100)
     upload_dir: str = str(BASE_DIR / "app" / "uploads")
 

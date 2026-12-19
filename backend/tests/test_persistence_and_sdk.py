@@ -7,7 +7,6 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import models  # noqa: F401
-from app.config import Settings
 from app.database import Base
 from app.integrations.hindsight_client import RealHindsightAdapter
 from app.models.exception import InvoiceException

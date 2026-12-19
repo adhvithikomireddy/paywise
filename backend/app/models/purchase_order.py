@@ -2,9 +2,10 @@
 
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, String
+from sqlalchemy import JSON, DateTime, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -24,7 +25,7 @@ class PurchaseOrder(Base):
     vendor_id: Mapped[str] = mapped_column(
         String(64), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    total_amount: Mapped[float] = mapped_column(Float, nullable=False)
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     currency: Mapped[str] = mapped_column(String(10), nullable=False, default="USD")
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="OPEN", index=True)
     expected_line_items: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)

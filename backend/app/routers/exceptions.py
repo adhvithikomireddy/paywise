@@ -33,12 +33,21 @@ def get_exceptions(
     status: Optional[str] = Query(default=None),
     severity: Optional[str] = Query(default=None),
     category: Optional[str] = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ):
-    """Return all exceptions with optional status, severity, and category filters."""
-    records = list_exceptions(db, status=status, severity=severity, category=category)
+    """Return paginated exceptions with optional status, severity, and category filters."""
+    records, total = list_exceptions(
+        db,
+        status=status,
+        severity=severity,
+        category=category,
+        limit=limit,
+        offset=offset,
+    )
     items = [serialize_exception(exc, include_invoice_fields=True) for exc in records]
-    return {"items": items, "total": len(items)}
+    return {"items": items, "total": total}
 
 
 @router.get("/{exception_id}", response_model=ExceptionDetailResponse)
@@ -74,6 +83,7 @@ def resolve_exception_endpoint(
     hindsight_service: HindsightService = Depends(get_hindsight_service),
 ):
     """Record a verified human reviewer decision and retain it in Hindsight."""
+    # TODO: Populate payload.reviewer_name from the authenticated user identity when user auth is added.
     resolution, exc, invoice = resolve_exception(
         db=db,
         settings=settings,

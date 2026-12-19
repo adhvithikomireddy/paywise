@@ -8,6 +8,7 @@ from app.models.invoice import Invoice
 from app.models.invoice_line_item import InvoiceLineItem
 from app.models.resolution import Resolution
 from app.models.vendor import Vendor
+from app.utils.money import to_float
 
 
 def serialize_line_item(item: InvoiceLineItem) -> Dict[str, Any]:
@@ -16,12 +17,12 @@ def serialize_line_item(item: InvoiceLineItem) -> Dict[str, Any]:
         "id": item.id,
         "description": item.description,
         "invoiceQty": item.invoice_quantity,
-        "invoiceUnitPrice": item.invoice_unit_price,
-        "invoiceTotal": item.invoice_total,
+        "invoiceUnitPrice": to_float(item.invoice_unit_price),
+        "invoiceTotal": to_float(item.invoice_total),
         "poQty": item.po_quantity,
-        "poUnitPrice": item.po_unit_price,
-        "poTotal": item.po_total,
-        "variance": item.variance,
+        "poUnitPrice": to_float(item.po_unit_price),
+        "poTotal": to_float(item.po_total),
+        "variance": to_float(item.variance),
         "matchStatus": item.match_status,
     }
 
@@ -75,8 +76,8 @@ def serialize_exception(exc: InvoiceException, include_invoice_fields: bool = Tr
                 "invoiceNumber": inv.invoice_number,
                 "vendorId": inv.vendor_id,
                 "vendorName": inv.vendor_name,
-                "amount": inv.total_amount,
-                "poAmount": inv.po_amount,
+                "amount": to_float(inv.total_amount),
+                "poAmount": to_float(inv.po_amount),
                 "poNumber": inv.po_number,
                 "currency": inv.currency,
                 "riskScore": inv.risk_score,
@@ -137,12 +138,12 @@ def serialize_invoice(invoice: Invoice, include_details: bool = False) -> Dict[s
         "costCenter": invoice.cost_center,
         "invoiceDate": invoice.invoice_date,
         "dueDate": invoice.due_date,
-        "amount": invoice.total_amount,
-        "subtotal": invoice.subtotal,
-        "tax": invoice.tax,
+        "amount": to_float(invoice.total_amount),
+        "subtotal": to_float(invoice.subtotal),
+        "tax": to_float(invoice.tax),
         "currency": invoice.currency,
         "poNumber": invoice.po_number,
-        "poAmount": invoice.po_amount,
+        "poAmount": to_float(invoice.po_amount),
         "status": invoice.status,
         "riskLevel": invoice.risk_level,
         "riskScore": invoice.risk_score,

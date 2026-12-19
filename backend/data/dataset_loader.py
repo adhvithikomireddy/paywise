@@ -6,7 +6,7 @@ import csv
 import json
 from pathlib import Path
 from typing import Any, Optional
-import xml.etree.ElementTree as ET
+import defusedxml.ElementTree as ET
 
 from pydantic import BaseModel, Field
 

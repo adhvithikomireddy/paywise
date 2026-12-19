@@ -1,7 +1,8 @@
 """Hindsight long-term memory orchestration service with strict vendor isolation."""
 
+import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from app.config import Settings
 from app.integrations.hindsight_client import (
@@ -13,6 +14,7 @@ from app.integrations.hindsight_client import (
 from app.models.exception import InvoiceException
 from app.models.invoice import Invoice
 from app.models.resolution import Resolution
+from app.schemas.resolution import VERIFIED_STATUSES
 from app.utils.exceptions import ExternalServiceError
 from app.utils.logger import get_logger
 
@@ -71,22 +73,38 @@ def build_vendor_bank_id(vendor_id: Optional[str], vendor_name: Optional[str] = 
     return f"paywise-vendor-name-{slug or 'unknown'}"
 
 
+_VALID_MEMORY_CATEGORIES = frozenset({
+    "previous_vendor_issues",
+    "previous_invoice_corrections",
+    "company_payment_policies",
+    "historical_approval_decisions",
+})
+
+_POLICY_RE = re.compile(r"\b(?:policy|policies|threshold)\b", re.IGNORECASE)
+_CORRECTION_RE = re.compile(r"\b(?:correction|corrected|needs_more_information|clarification)\b", re.IGNORECASE)
+_REJECTION_OR_NEGATION_RE = re.compile(
+    r"\b(?:not\s+approved|unapproved|disapproved|non-approved|rejected|denied|declined)\b",
+    re.IGNORECASE,
+)
+_APPROVED_RE = re.compile(r"\bapproved\b", re.IGNORECASE)
+
+
 def _categorize_memory(item: MemoryItem) -> str:
+    meta_cat = str((item.metadata or {}).get("memory_category") or "").strip()
+    if meta_cat in _VALID_MEMORY_CATEGORIES:
+        return meta_cat
     cat = (item.category or "").strip()
-    valid = {
-        "previous_vendor_issues",
-        "previous_invoice_corrections",
-        "company_payment_policies",
-        "historical_approval_decisions",
-    }
-    if cat in valid:
+    if cat in _VALID_MEMORY_CATEGORIES:
         return cat
-    lower = item.text.lower()
-    if "policy" in lower or "threshold" in lower:
+
+    text = item.text or ""
+    if _POLICY_RE.search(text):
         return "company_payment_policies"
-    if "correction" in lower or "needs_more_information" in lower or "clarification" in lower:
+    if _CORRECTION_RE.search(text):
         return "previous_invoice_corrections"
-    if "approved" in lower:
+    if _REJECTION_OR_NEGATION_RE.search(text):
+        return "previous_vendor_issues"
+    if _APPROVED_RE.search(text):
         return "historical_approval_decisions"
     return "previous_vendor_issues"
 
@@ -177,12 +195,12 @@ class HindsightService:
         invoice: Invoice,
     ) -> RetentionResult:
         """Retain a verified human reviewer resolution in the vendor's Hindsight bank."""
-        if not resolution.verification_status or not resolution.verification_status.strip():
+        if (resolution.verification_status or "").strip() not in VERIFIED_STATUSES:
             return RetentionResult(
                 success=False,
                 provider=self.adapter.provider_name,
                 status="SKIPPED",
-                error="Resolution is not verified; skipping Hindsight retention.",
+                error="Resolution is not verified by a human; skipping Hindsight retention.",
             )
 
         bank_id = build_vendor_bank_id(invoice.vendor_id, invoice.vendor_name)

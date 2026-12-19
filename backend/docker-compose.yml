@@ -9,11 +9,10 @@ services:
     env_file:
       - .env
     environment:
-      - DATABASE_URL=sqlite:////app/data/paywise.db
-      - UPLOAD_DIR=/app/app/uploads
+      - DATABASE_URL=sqlite:////var/data/paywise.db
+      - UPLOAD_DIR=/var/data/uploads
     volumes:
-      - paywise_db_data:/app/data
-      - paywise_uploads:/app/app/uploads
+      - paywise_db_data:/var/data
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
@@ -23,4 +22,3 @@ services:
 
 volumes:
   paywise_db_data:
-  paywise_uploads:

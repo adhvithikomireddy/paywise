@@ -32,13 +32,39 @@ export function setStoredApiBaseUrl(url) {
   }
 }
 
+// Note: Browser-held API keys stored in localStorage are NOT truly secret
+// (any user or script running in the page context can inspect them). Real
+// multi-user production deployments should use proper user authentication (OAuth2/OIDC).
+export function getStoredApiKey() {
+  try {
+    return localStorage.getItem('paywise_api_key') || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredApiKey(apiKey) {
+  try {
+    const trimmed = (apiKey || '').trim();
+    if (trimmed) {
+      localStorage.setItem('paywise_api_key', trimmed);
+    } else {
+      localStorage.removeItem('paywise_api_key');
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
+
 export async function apiRequest(path, options = {}) {
   const baseUrl = getStoredApiBaseUrl().replace(/\/+$/, '');
   const url = `${baseUrl}${path}`;
+  const apiKey = getStoredApiKey().trim();
 
   const isFormData = options.body instanceof FormData;
   const headers = {
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+    ...(apiKey ? { 'X-API-Key': apiKey } : {}),
     ...(options.headers || {}),
   };
 

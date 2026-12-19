@@ -139,6 +139,53 @@ def test_upload_oversized_file_rejected(client: TestClient, monkeypatch: pytest.
     get_settings.cache_clear()
 
 
+def test_read_upload_bytes_limited_stops_early() -> None:
+    """Chunked reader must abort immediately after crossing the limit without reading the whole body."""
+    import asyncio
+    from app.utils.exceptions import FileTooLargeError
+    from app.utils.file_validator import read_upload_bytes_limited
+
+    class _CountingUpload:
+        def __init__(self, total_bytes: int) -> None:
+            self.remaining = total_bytes
+            self.bytes_read = 0
+            self.read_calls = 0
+
+        async def read(self, size: int = -1) -> bytes:
+            self.read_calls += 1
+            assert size > 0, "Expected bounded chunk reads, not unbounded read()"
+            if self.remaining <= 0:
+                return b""
+            take = min(size, self.remaining)
+            self.remaining -= take
+            self.bytes_read += take
+            return b"x" * take
+
+    fake_file = _CountingUpload(total_bytes=10 * 1024 * 1024)  # 10 MB body
+    with pytest.raises(FileTooLargeError):
+        asyncio.run(read_upload_bytes_limited(fake_file, max_size_bytes=1024 * 1024))
+
+    # Stops on the second 1 MB chunk (2 MB read out of 10 MB)
+    assert fake_file.bytes_read == 2 * 1024 * 1024
+    assert fake_file.remaining == 8 * 1024 * 1024
+    assert fake_file.read_calls == 2
+
+
+def test_upload_content_length_rejected_early(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MAX_UPLOAD_SIZE_MB", "1")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    resp = client.post(
+        "/api/invoices/upload",
+        files={"file": ("small.pdf", b"%PDF-1.4\n", "application/pdf")},
+        headers={"Content-Length": str(10 * 1024 * 1024)},
+    )
+    assert resp.status_code == 413
+    assert resp.json()["error"] == "FILE_TOO_LARGE"
+    get_settings.cache_clear()
+
+
 def test_scanned_pdf_without_ocr_reports_clear_error(client: TestClient) -> None:
     scanned = build_scanned_pdf_bytes()
     resp = client.post(
@@ -205,3 +252,46 @@ def test_get_unknown_invoice_returns_404(client: TestClient) -> None:
     resp = client.get("/api/invoices/inv-does-not-exist")
     assert resp.status_code == 404
     assert resp.json()["error"] == "NOT_FOUND"
+
+
+def test_list_invoices_and_exceptions_pagination(client: TestClient, db_session: Session) -> None:
+    """GET /api/invoices and /api/exceptions respect limit/offset and return full total count."""
+    from app.models.exception import InvoiceException
+    from app.models.invoice import Invoice
+
+    for i in range(3):
+        inv = Invoice(
+            id=f"inv-page-{i}",
+            invoice_number=f"INV-PAGE-{i}",
+            vendor_name="Page Vendor",
+            total_amount=100.0 + i,
+            status="NEEDS_REVIEW",
+        )
+        exc = InvoiceException(
+            id=f"exc-page-{i}",
+            invoice_id=inv.id,
+            exception_category="PRICE_VARIANCE",
+            exception_severity="LOW",
+            exception_summary=f"Variance {i}",
+            status="OPEN",
+        )
+        db_session.add_all([inv, exc])
+    db_session.commit()
+
+    inv_resp = client.get("/api/invoices", params={"limit": 2, "offset": 0})
+    assert inv_resp.status_code == 200
+    assert inv_resp.json()["total"] == 3
+    assert len(inv_resp.json()["items"]) == 2
+
+    inv_page2 = client.get("/api/invoices", params={"limit": 2, "offset": 2})
+    assert inv_page2.status_code == 200
+    assert inv_page2.json()["total"] == 3
+    assert len(inv_page2.json()["items"]) == 1
+
+    exc_resp = client.get("/api/exceptions", params={"limit": 2, "offset": 1})
+    assert exc_resp.status_code == 200
+    assert exc_resp.json()["total"] == 3
+    assert len(exc_resp.json()["items"]) == 2
+
+    assert client.get("/api/invoices", params={"limit": 501}).status_code == 422
+    assert client.get("/api/exceptions", params={"limit": 0}).status_code == 422

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.database import get_db
+from app.dependencies import require_api_key
 from app.integrations.hindsight_client import build_hindsight_adapter
 
 router = APIRouter(tags=["Health"])
@@ -24,7 +25,7 @@ def health_check() -> dict[str, str]:
     }
 
 
-@router.get("/health/details")
+@router.get("/health/details", dependencies=[Depends(require_api_key)])
 def detailed_health_check(
     live: bool = Query(default=False, description="When true, probe external Groq and Hindsight APIs."),
     db: Session = Depends(get_db),

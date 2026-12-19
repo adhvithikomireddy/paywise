@@ -7,6 +7,20 @@ from pydantic import AliasChoices, BaseModel, Field
 
 AllowedDecision = Literal["approved", "rejected", "needs_more_information"]
 
+# Matches the values sent by frontend/src/components/review/ReviewerDecisionModal.jsx.
+AllowedVerificationStatus = Literal[
+    "Verified by Finance",
+    "Verified with Procurement / Ops",
+    "Pending Vendor Confirmation",
+    "Escalated to Controller / Treasury",
+]
+
+# Only values confirming direct human verification may be retained as verified memories.
+VERIFIED_STATUSES = frozenset({
+    "Verified by Finance",
+    "Verified with Procurement / Ops",
+})
+
 
 class ResolutionRequest(BaseModel):
     """Payload accepted by POST /api/exceptions/{id}/resolve."""
@@ -15,20 +29,23 @@ class ResolutionRequest(BaseModel):
     resolution_notes: str = Field(
         ...,
         min_length=1,
+        max_length=2000,
         validation_alias=AliasChoices("resolution_notes", "resolutionNotes"),
     )
     actual_cause: str = Field(
         ...,
         min_length=1,
+        max_length=500,
         validation_alias=AliasChoices("actual_cause", "actualCause"),
     )
-    verification_status: str = Field(
+    verification_status: AllowedVerificationStatus = Field(
         ...,
-        min_length=1,
         validation_alias=AliasChoices("verification_status", "verificationStatus"),
     )
+    # TODO: Derive reviewer_name from the authenticated user identity once user auth replaces API-key auth.
     reviewer_name: str = Field(
         default="Finance Reviewer",
+        max_length=100,
         validation_alias=AliasChoices("reviewer_name", "reviewerName"),
     )
 

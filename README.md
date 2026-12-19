@@ -35,7 +35,7 @@ paywise/
 │   ├── agent/                 # Standalone modular AI agent package (Groq + Hindsight + Feedback)
 │   ├── data/                  # BPI Challenge 2019 & DocILE dataset loaders and ingestion
 │   ├── scripts/               # Database seeder and sample PDF generator
-│   ├── tests/                 # 60 automated backend + AI/memory/dataset tests
+│   ├── tests/                 # 77 passing, 2 skipped backend + AI/memory/dataset tests
 │   ├── Dockerfile             # Production container image
 │   └── DEPLOYMENT.md          # Local, Render, and Vercel setup guide
 ├── shared/
@@ -64,7 +64,7 @@ paywise/
 ```bash
 cd backend
 cp .env.example .env   # Add GROQ_API_KEY and Hindsight credentials
-pip install -r requirements.txt
+pip install -r requirements-dev.txt  # includes runtime requirements.txt + pytest + ruff
 alembic upgrade head
 python -m scripts.seed_database --force
 uvicorn app.main:app --reload --port 8000
@@ -88,3 +88,7 @@ python -m data.hindsight_ingestion ../sample_invoices/BPI_Challenge_2019.csv --m
 ```
 
 See [backend/DEPLOYMENT.md](./backend/DEPLOYMENT.md) for Render + Vercel production deployment instructions.
+
+## Licensing Notes
+
+- **PyMuPDF (`pymupdf`)**: Used for digital PDF text extraction in `backend/app/services/pdf_extractor.py`. PyMuPDF is licensed under **AGPL-3.0**; commercial closed-source deployments must either comply with AGPL-3.0 or obtain a commercial license from Artifex.

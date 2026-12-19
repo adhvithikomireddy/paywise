@@ -2,7 +2,6 @@
 
 import json
 from dataclasses import dataclass
-from typing import Any, Dict
 
 import httpx
 from groq import APIConnectionError, APIStatusError, APITimeoutError, Groq
