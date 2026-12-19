@@ -51,6 +51,11 @@ class ExtractionError(PayWiseError):
     error_code = "EXTRACTION_FAILED"
 
 
+class ConflictError(PayWiseError):
+    status_code = 409
+    error_code = "CONFLICT"
+
+
 class DuplicateInvoiceError(PayWiseError):
     status_code = 409
     error_code = "DUPLICATE_INVOICE"

@@ -135,21 +135,32 @@ def list_invoices(
     status: Optional[str] = None,
     vendor_id: Optional[str] = None,
     risk_level: Optional[str] = None,
-) -> List[Invoice]:
-    """Return all stored invoices with optional filters."""
-    query = db.query(Invoice).options(
-        joinedload(Invoice.vendor),
-        joinedload(Invoice.line_items),
-        joinedload(Invoice.exceptions),
-        joinedload(Invoice.ai_analyses),
-    )
+    limit: int = 100,
+    offset: int = 0,
+) -> tuple[List[Invoice], int]:
+    """Return paginated invoices with optional filters and full matching count."""
+    base_query = db.query(Invoice)
     if status:
-        query = query.filter(Invoice.status == status.upper())
+        base_query = base_query.filter(Invoice.status == status.upper())
     if vendor_id:
-        query = query.filter(Invoice.vendor_id == vendor_id)
+        base_query = base_query.filter(Invoice.vendor_id == vendor_id)
     if risk_level:
-        query = query.filter(Invoice.risk_level == risk_level.upper())
-    return query.order_by(Invoice.created_at.desc()).all()
+        base_query = base_query.filter(Invoice.risk_level == risk_level.upper())
+
+    total = base_query.count()
+    items = (
+        base_query.options(
+            joinedload(Invoice.vendor),
+            joinedload(Invoice.line_items),
+            joinedload(Invoice.exceptions),
+            joinedload(Invoice.ai_analyses),
+        )
+        .order_by(Invoice.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    return items, total
 
 
 def get_invoice_by_id(db: Session, invoice_id: str) -> Optional[Invoice]:

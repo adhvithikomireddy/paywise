@@ -8,17 +8,19 @@ services:
     healthCheckPath: /health
     disk:
       name: paywise-data
-      mountPath: /app/data
+      mountPath: /var/data
       sizeGB: 1
     envVars:
       - key: APP_ENV
         value: production
       - key: LOG_LEVEL
         value: INFO
+      - key: PAYWISE_API_KEY
+        sync: false
       - key: DATABASE_URL
-        value: sqlite:////app/data/paywise.db
+        value: sqlite:////var/data/paywise.db
       - key: UPLOAD_DIR
-        value: /app/data/uploads
+        value: /var/data/uploads
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL

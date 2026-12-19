@@ -111,6 +111,8 @@ def test_resolve_approve_reject_and_more_info(client: TestClient, db_session: Se
     assert r3.status_code == 200
     assert r3.json()["exceptionStatus"] == "NEEDS_MORE_INFORMATION"
     assert r3.json()["invoiceStatus"] == "NEEDS_MORE_INFORMATION"
+    assert r3.json()["hindsightRetained"] is False
+    assert r3.json()["hindsightStatus"] == "SKIPPED"
 
     # Verify vendor isolation in mock Hindsight banks
     v1_mem = hs_service.retrieve_vendor_memories(vendor_id="vnd-res-1", vendor_name="Vendor 1", context_query="price")
@@ -167,7 +169,7 @@ def test_resolve_invalid_decision_and_unknown_exception(client: TestClient, db_s
             "decision": "auto_pay",
             "resolution_notes": "bad",
             "actual_cause": "bad",
-            "verification_status": "Verified",
+            "verification_status": "Verified by Finance",
         },
     )
     assert bad.status_code == 422
@@ -178,10 +180,107 @@ def test_resolve_invalid_decision_and_unknown_exception(client: TestClient, db_s
             "decision": "approved",
             "resolution_notes": "ok",
             "actual_cause": "ok",
-            "verification_status": "Verified",
+            "verification_status": "Verified by Finance",
         },
     )
     assert missing.status_code == 404
+
+
+def test_resolve_conflict_on_already_resolved_exception(client: TestClient, db_session: Session) -> None:
+    """A second resolve on a RESOLVED/REJECTED exception returns 409 and creates no extra row."""
+    _, _, exc = _seed_exception(db_session, "dup-resolve")
+    mock_adapter = MockHindsightAdapter()
+    hs_service = HindsightService(get_settings(), adapter=mock_adapter)
+    client.app.dependency_overrides[get_hindsight_service] = lambda: hs_service
+    try:
+        first = client.post(
+            f"/api/exceptions/{exc.id}/resolve",
+            json={
+                "decision": "approved",
+                "resolution_notes": "First valid approval.",
+                "actual_cause": "Approved Contract Amendment",
+                "verification_status": "Verified by Finance",
+            },
+        )
+        second = client.post(
+            f"/api/exceptions/{exc.id}/resolve",
+            json={
+                "decision": "rejected",
+                "resolution_notes": "Conflicting second click.",
+                "actual_cause": "Duplicate Invoice Submission",
+                "verification_status": "Verified by Finance",
+            },
+        )
+    finally:
+        client.app.dependency_overrides.pop(get_hindsight_service, None)
+
+    assert first.status_code == 200
+    assert second.status_code == 409
+    assert db_session.query(Resolution).filter(Resolution.exception_id == exc.id).count() == 1
+
+
+def test_needs_more_information_can_be_resolved_later(client: TestClient, db_session: Session) -> None:
+    """NEEDS_MORE_INFORMATION stays open for a final human decision."""
+    _, _, exc = _seed_exception(db_session, "nmi-followup")
+    mock_adapter = MockHindsightAdapter()
+    hs_service = HindsightService(get_settings(), adapter=mock_adapter)
+    client.app.dependency_overrides[get_hindsight_service] = lambda: hs_service
+    try:
+        first = client.post(
+            f"/api/exceptions/{exc.id}/resolve",
+            json={
+                "decision": "needs_more_information",
+                "resolution_notes": "Waiting on vendor credit memo.",
+                "actual_cause": "Missing Supporting Documentation",
+                "verification_status": "Pending Vendor Confirmation",
+            },
+        )
+        second = client.post(
+            f"/api/exceptions/{exc.id}/resolve",
+            json={
+                "decision": "approved",
+                "resolution_notes": "Vendor provided signed confirmation.",
+                "actual_cause": "Approved Contract Amendment",
+                "verification_status": "Verified with Procurement / Ops",
+            },
+        )
+    finally:
+        client.app.dependency_overrides.pop(get_hindsight_service, None)
+
+    assert first.status_code == 200
+    assert first.json()["hindsightStatus"] == "SKIPPED"
+    assert second.status_code == 200
+    assert second.json()["exceptionStatus"] == "RESOLVED"
+    assert second.json()["hindsightRetained"] is True
+
+
+def test_resolve_rejects_invalid_verification_status_and_overlong_fields(
+    client: TestClient, db_session: Session
+) -> None:
+    """Invalid verification_status or over-long text fields return 422."""
+    _, _, exc = _seed_exception(db_session, "validation")
+
+    bad_status = client.post(
+        f"/api/exceptions/{exc.id}/resolve",
+        json={
+            "decision": "approved",
+            "resolution_notes": "Looks fine.",
+            "actual_cause": "PO Variance",
+            "verification_status": "Totally Made Up Status",
+        },
+    )
+    assert bad_status.status_code == 422
+
+    overlong_notes = client.post(
+        f"/api/exceptions/{exc.id}/resolve",
+        json={
+            "decision": "approved",
+            "resolution_notes": "x" * 2001,
+            "actual_cause": "PO Variance",
+            "verification_status": "Verified by Finance",
+        },
+    )
+    assert overlong_notes.status_code == 422
 
 
 def test_hindsight_retrieval_failure_handled_gracefully() -> None:

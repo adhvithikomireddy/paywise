@@ -8,9 +8,18 @@ import { API_ENDPOINTS, apiRequest } from '../services/apiClient';
 import { classNames } from '../utils/formatters';
 
 export function SettingsPage() {
-  const { dataMode, setDataMode, apiBaseUrl, updateApiBaseUrl, showToast } = useAppState();
+  const {
+    dataMode,
+    setDataMode,
+    apiBaseUrl,
+    updateApiBaseUrl,
+    apiKey,
+    updateApiKey,
+    showToast,
+  } = useAppState();
 
   const [urlInput, setUrlInput] = useState(apiBaseUrl);
+  const [apiKeyInput, setApiKeyInput] = useState(apiKey);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState(null);
   const [emailAlerts, setEmailAlerts] = useState(true);
@@ -19,11 +28,13 @@ export function SettingsPage() {
   const handleSaveUrl = (e) => {
     e.preventDefault();
     updateApiBaseUrl(urlInput);
-    showToast('FastAPI base URL saved.', 'success');
+    updateApiKey(apiKeyInput);
+    showToast('Backend connection settings saved.', 'success');
   };
 
   const handleTestConnection = async () => {
     updateApiBaseUrl(urlInput);
+    updateApiKey(apiKeyInput);
     setTesting(true);
     setTestResult(null);
     try {
@@ -115,9 +126,27 @@ export function SettingsPage() {
             />
           </div>
 
+          <div>
+            <label htmlFor="api-key" className="mb-1 block text-xs font-medium text-ink">
+              API Key <span className="font-normal text-ink-muted">(optional, sent as X-API-Key)</span>
+            </label>
+            <input
+              id="api-key"
+              type="password"
+              value={apiKeyInput}
+              onChange={(e) => setApiKeyInput(e.target.value)}
+              placeholder="Leave empty if backend auth is disabled"
+              autoComplete="off"
+              className="w-full rounded-sm border border-rule-strong bg-paper-card px-3 py-2 font-mono text-xs text-ink focus:border-accent focus:outline-none"
+            />
+            <p className="mt-1 text-[11px] leading-relaxed text-ink-muted">
+              Browser-held API keys stored in <code className="font-mono">localStorage</code> are not truly secret. Production multi-user deployments should use proper user login (OAuth2/OIDC).
+            </p>
+          </div>
+
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" variant="primary">
-              Save URL
+              Save settings
             </Button>
             <Button
               variant="secondary"

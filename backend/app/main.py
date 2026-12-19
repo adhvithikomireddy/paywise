@@ -2,7 +2,7 @@
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import get_settings
 from app.database import init_db
+from app.dependencies import require_api_key
 from app.routers import agent, exceptions, health, invoices, vendors
 from app.utils.exceptions import PayWiseError
 from app.utils.logger import get_logger, setup_logging
@@ -21,9 +22,19 @@ logger = get_logger(__name__)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Initialize database schema on startup."""
-    init_db()
-    settings.resolved_upload_dir.mkdir(parents=True, exist_ok=True)
+    """Initialize application resources and enforce security config on startup."""
+    current_settings = get_settings()
+    api_key = (current_settings.paywise_api_key or "").strip()
+    if current_settings.app_env.lower() == "production" and not api_key:
+        raise RuntimeError(
+            "PAYWISE_API_KEY must be set when APP_ENV=production."
+        )
+    if not api_key:
+        logger.warning("PAYWISE_API_KEY is empty; API authentication is disabled.")
+
+    if current_settings.app_env.lower() in {"development", "test"}:
+        init_db()
+    current_settings.resolved_upload_dir.mkdir(parents=True, exist_ok=True)
     logger.info("PayWise AI Backend initialized")
     yield
 
@@ -40,7 +51,7 @@ app.add_middleware(
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["*"],
+    allow_headers=["Content-Type", "X-API-Key", "Authorization", "Accept", "Origin", "X-Requested-With"],
 )
 
 
@@ -108,8 +119,10 @@ async def generic_error_handler(_request: Request, exc: Exception) -> JSONRespon
     )
 
 
+api_auth = [Depends(require_api_key)]
+
 app.include_router(health.router)
-app.include_router(invoices.router)
-app.include_router(exceptions.router)
-app.include_router(vendors.router)
-app.include_router(agent.router)
+app.include_router(invoices.router, dependencies=api_auth)
+app.include_router(exceptions.router, dependencies=api_auth)
+app.include_router(vendors.router, dependencies=api_auth)
+app.include_router(agent.router, dependencies=api_auth)

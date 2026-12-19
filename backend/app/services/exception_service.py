@@ -56,16 +56,27 @@ def list_exceptions(
     status: Optional[str] = None,
     severity: Optional[str] = None,
     category: Optional[str] = None,
-) -> List[InvoiceException]:
-    """Query exceptions with optional status, severity, and category filters."""
-    query = db.query(InvoiceException).options(joinedload(InvoiceException.invoice))
+    limit: int = 100,
+    offset: int = 0,
+) -> tuple[List[InvoiceException], int]:
+    """Query paginated exceptions with optional status, severity, and category filters."""
+    base_query = db.query(InvoiceException)
     if status:
-        query = query.filter(InvoiceException.status == status.upper())
+        base_query = base_query.filter(InvoiceException.status == status.upper())
     if severity:
-        query = query.filter(InvoiceException.exception_severity == severity.upper())
+        base_query = base_query.filter(InvoiceException.exception_severity == severity.upper())
     if category:
-        query = query.filter(InvoiceException.exception_category == category.upper())
-    return query.order_by(InvoiceException.created_at.desc()).all()
+        base_query = base_query.filter(InvoiceException.exception_category == category.upper())
+
+    total = base_query.count()
+    items = (
+        base_query.options(joinedload(InvoiceException.invoice))
+        .order_by(InvoiceException.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    return items, total
 
 
 def get_exception_by_id(db: Session, exception_id: str) -> Optional[InvoiceException]:

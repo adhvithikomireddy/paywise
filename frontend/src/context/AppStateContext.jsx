@@ -3,7 +3,12 @@ import { DEMO_INVOICES } from '../data/invoices';
 import { DEMO_REVIEWS } from '../data/reviews';
 import { DEMO_VENDORS } from '../data/vendors';
 import { DEMO_NOTIFICATIONS, DEMO_RECENT_AI_ACTIVITY } from '../data/dashboard';
-import { getStoredApiBaseUrl, setStoredApiBaseUrl } from '../services/apiClient';
+import {
+  getStoredApiBaseUrl,
+  setStoredApiBaseUrl,
+  getStoredApiKey,
+  setStoredApiKey,
+} from '../services/apiClient';
 import { resolveException } from '../services/paywiseApi';
 
 const AppStateContext = createContext(null);
@@ -12,6 +17,7 @@ export function AppStateProvider({ children }) {
   // 'demo' = illustrative frontend demo data; 'live' = FastAPI backend
   const [dataMode, setDataMode] = useState('demo');
   const [apiBaseUrl, setApiBaseUrlState] = useState(getStoredApiBaseUrl);
+  const [apiKey, setApiKeyState] = useState(getStoredApiKey);
 
   const [invoices, setInvoices] = useState(DEMO_INVOICES);
   const [reviews, setReviews] = useState(DEMO_REVIEWS);
@@ -34,6 +40,11 @@ export function AppStateProvider({ children }) {
   const updateApiBaseUrl = useCallback((nextUrl) => {
     setApiBaseUrlState(nextUrl);
     setStoredApiBaseUrl(nextUrl);
+  }, []);
+
+  const updateApiKey = useCallback((nextKey) => {
+    setApiKeyState(nextKey);
+    setStoredApiKey(nextKey);
   }, []);
 
   const markNotificationRead = useCallback((notifId) => {
@@ -177,6 +188,8 @@ export function AppStateProvider({ children }) {
     setDataMode,
     apiBaseUrl,
     updateApiBaseUrl,
+    apiKey,
+    updateApiKey,
     invoices,
     setInvoices,
     reviews,

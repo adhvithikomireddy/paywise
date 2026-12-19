@@ -11,6 +11,7 @@ Methodology:
 """
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Dict, List, Optional
 
 from sqlalchemy.orm import Session
@@ -18,7 +19,8 @@ from sqlalchemy.orm import Session
 from app.models.exception import InvoiceException
 from app.models.invoice import Invoice
 from app.models.resolution import Resolution
-from app.services.po_matching_service import DetectedDiscrepancy, POMatchingResult
+from app.services.po_matching_service import POMatchingResult
+from app.utils.money import to_decimal
 
 
 @dataclass(frozen=True)
@@ -128,7 +130,7 @@ class RiskEngine:
                 )
 
         # High-value invoice policy check without PO or with anomalies
-        if invoice.total_amount >= 25000 and matching_result.discrepancies:
+        if to_decimal(invoice.total_amount) >= Decimal("25000.00") and matching_result.discrepancies:
             score += 10
             findings.append("[POLICY] High-value invoice (>= $25,000) with open discrepancy (+10 pts)")
 

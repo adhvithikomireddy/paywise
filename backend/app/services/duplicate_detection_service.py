@@ -1,12 +1,14 @@
 """Deterministic duplicate invoice detection service."""
 
 from dataclasses import dataclass
-from typing import List, Optional
+from decimal import Decimal
+from typing import List, Optional, Union
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.invoice import Invoice
+from app.utils.money import to_decimal
 
 
 @dataclass
@@ -24,7 +26,7 @@ def check_duplicate_invoice(
     invoice_number: str,
     vendor_id: Optional[str],
     vendor_name: str,
-    total_amount: float,
+    total_amount: Union[Decimal, float],
     exclude_invoice_id: Optional[str] = None,
 ) -> DuplicateCheckResult:
     """Detect existing invoices sharing the same invoice number for the vendor or overall."""
@@ -48,7 +50,7 @@ def check_duplicate_invoice(
     for inv in candidates:
         same_vendor_id = vendor_id is not None and inv.vendor_id == vendor_id
         same_vendor_name = norm_vendor and inv.vendor_name.strip().lower() == norm_vendor
-        same_amount = abs((inv.total_amount or 0.0) - (total_amount or 0.0)) < 0.01
+        same_amount = abs(to_decimal(inv.total_amount) - to_decimal(total_amount)) < Decimal("0.01")
         if same_vendor_id or same_vendor_name or same_amount:
             matched.append(inv)
 

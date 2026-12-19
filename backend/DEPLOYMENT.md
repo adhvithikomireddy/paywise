@@ -23,6 +23,7 @@ GROQ_API_KEY=gsk_your_key_here
 GROQ_MODEL=llama-3.3-70b-versatile
 
 HINDSIGHT_ENABLED=true
+# Both https://api.hindsight.ai and https://api.hindsight.vectorize.io are active Hindsight Cloud endpoints
 HINDSIGHT_BASE_URL=https://api.hindsight.ai
 HINDSIGHT_API_KEY=hs_your_key_here
 
@@ -44,7 +45,7 @@ Copy-Item .env.example .env
 ### Terminal 1 — Backend (FastAPI)
 ```powershell
 cd backend
-pip install -r requirements.txt
+pip install -r requirements-dev.txt  # includes runtime requirements.txt + pytest + ruff
 alembic upgrade head
 python -m scripts.seed_database --force
 uvicorn app.main:app --reload --port 8000
@@ -88,11 +89,12 @@ Open `http://localhost:5173`, go to **Settings**, switch to **Live FastAPI Mode*
 1. Push your merged branch to GitHub (`main`).
 2. In [Render](https://render.com/), choose **New → Blueprint** and select this repository (uses root [`render.yaml`](../render.yaml) and [`backend/Dockerfile`](./Dockerfile)).
 3. Fill in the prompted secret environment variables:
+   - `PAYWISE_API_KEY` (required when `APP_ENV=production`; browser-held API keys are not truly secret—use proper user auth for real multi-user deployments)
    - `GROQ_API_KEY`
    - `HINDSIGHT_API_KEY`
    - `CORS_ORIGINS` (set to your Vercel frontend URL, e.g. `https://paywise-ai.vercel.app`)
-4. *Database note:* `render.yaml` defaults to a persistent disk (`/app/data/paywise.db`). If you attach a Render PostgreSQL database instead, set `DATABASE_URL` to your Postgres connection string (`database.py` and `alembic/env.py` automatically normalize `postgres://` and `postgresql://` to `postgresql+psycopg://`).
-   > **Free-tier note:** Render free-tier web services do not support persistent disks and sleep after inactivity. Use Render Starter plan for the `/app/data` disk, or switch `DATABASE_URL` to external PostgreSQL (e.g., Supabase/Neon) on free tier.
+4. *Database note:* `render.yaml` defaults to a persistent disk (`/var/data/paywise.db`, uploads in `/var/data/uploads`) so it does not shadow the Python package at `/app/data/`. If you attach a Render PostgreSQL database instead, set `DATABASE_URL` to your Postgres connection string (`database.py` and `alembic/env.py` automatically normalize `postgres://` and `postgresql://` to `postgresql+psycopg://`).
+   > **Free-tier note:** Render free-tier web services do not support persistent disks and sleep after inactivity. Use Render Starter plan for the `/var/data` disk, or switch `DATABASE_URL` to external PostgreSQL (e.g., Supabase/Neon) on free tier.
 
 ### B. Deploy Frontend on Vercel
 1. In [Vercel](https://vercel.com/), import the GitHub repository.

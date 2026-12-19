@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import httpx
+import pytest
 from groq import APITimeoutError
 
 from agent.ai_agent import PayWiseAIAgent

@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import func
@@ -12,6 +13,7 @@ from app.models.invoice import Invoice
 from app.models.purchase_order import PurchaseOrder
 from app.models.vendor import Vendor
 from app.services.duplicate_detection_service import check_duplicate_invoice
+from app.utils.money import to_decimal, to_float
 
 _UNSUPPORTED_KEYWORDS = (
     "rush",
@@ -245,25 +247,30 @@ class POMatchingService:
         line_comparisons = self._compare_line_items(invoice, po, discrepancies)
 
         # 7. Total amount variance check
-        amount_variance = round((invoice.total_amount or 0.0) - po.total_amount, 2)
+        inv_total_dec = to_decimal(invoice.total_amount)
+        po_total_dec = to_decimal(po.total_amount)
+        variance_dec = to_decimal(inv_total_dec - po_total_dec)
+        amount_variance = float(variance_dec)
         amount_variance_pct = (
-            round((abs(amount_variance) / po.total_amount) * 100.0, 2) if po.total_amount > 0 else 0.0
+            float(round((abs(variance_dec) / po_total_dec) * Decimal("100"), 2))
+            if po_total_dec > Decimal("0.00")
+            else 0.0
         )
 
-        if amount_variance_pct > self.settings.amount_tolerance_pct and abs(amount_variance) > 0.01:
+        if amount_variance_pct > self.settings.amount_tolerance_pct and abs(variance_dec) > Decimal("0.01"):
             severity = "HIGH" if amount_variance_pct >= 10.0 else "MEDIUM"
             discrepancies.append(
                 DetectedDiscrepancy(
                     category="TOTAL_AMOUNT_MISMATCH",
                     severity=severity,
                     summary=(
-                        f"Invoice total ({invoice.currency} {invoice.total_amount:,.2f}) differs from "
-                        f"PO {po.po_number} total ({po.currency} {po.total_amount:,.2f}) by "
-                        f"{amount_variance:+,.2f} ({amount_variance_pct:.2f}%)."
+                        f"Invoice total ({invoice.currency} {inv_total_dec:,.2f}) differs from "
+                        f"PO {po.po_number} total ({po.currency} {po_total_dec:,.2f}) by "
+                        f"{variance_dec:+,.2f} ({amount_variance_pct:.2f}%)."
                     ),
                     details={
-                        "invoice_total": invoice.total_amount,
-                        "po_total": po.total_amount,
+                        "invoice_total": float(inv_total_dec),
+                        "po_total": float(po_total_dec),
                         "variance": amount_variance,
                         "variance_pct": amount_variance_pct,
                     },
@@ -273,7 +280,7 @@ class POMatchingService:
         return POMatchingResult(
             po_found=True,
             po_number=po.po_number,
-            po_amount=po.total_amount,
+            po_amount=float(po_total_dec),
             amount_variance=amount_variance,
             amount_variance_pct=amount_variance_pct,
             discrepancies=discrepancies,
@@ -315,19 +322,23 @@ class POMatchingService:
                 used_po_indices.add(best_idx)
                 po_line = expected_items[best_idx]
                 po_qty = float(po_line.get("quantity", 0.0))
-                po_unit = float(po_line.get("unit_price", 0.0))
-                po_total = float(po_line.get("total", round(po_qty * po_unit, 2)))
+                po_unit_dec = to_decimal(po_line.get("unit_price", 0.0))
+                po_total_dec = to_decimal(po_line.get("total", po_unit_dec * Decimal(str(po_qty))))
+                inv_unit_dec = to_decimal(inv_item.invoice_unit_price)
+                inv_total_dec = to_decimal(inv_item.invoice_total)
 
                 inv_item.po_quantity = po_qty
-                inv_item.po_unit_price = po_unit
-                inv_item.po_total = po_total
-                inv_item.variance = round(inv_item.invoice_total - po_total, 2)
+                inv_item.po_unit_price = po_unit_dec
+                inv_item.po_total = po_total_dec
+                inv_item.variance = to_decimal(inv_total_dec - po_total_dec)
 
                 qty_diff_pct = (
                     (abs(inv_item.invoice_quantity - po_qty) / po_qty) * 100.0 if po_qty > 0 else 0.0
                 )
                 price_diff_pct = (
-                    (abs(inv_item.invoice_unit_price - po_unit) / po_unit) * 100.0 if po_unit > 0 else 0.0
+                    float((abs(inv_unit_dec - po_unit_dec) / po_unit_dec) * Decimal("100"))
+                    if po_unit_dec > Decimal("0.00")
+                    else 0.0
                 )
 
                 statuses: List[str] = []
@@ -336,42 +347,43 @@ class POMatchingService:
                     qty_issues.append(
                         f"{inv_item.description}: invoiced qty {inv_item.invoice_quantity:g} vs PO qty {po_qty:g}"
                     )
-                if price_diff_pct > self.settings.price_tolerance_pct and abs(inv_item.invoice_unit_price - po_unit) > 0.01:
+                if price_diff_pct > self.settings.price_tolerance_pct and abs(inv_unit_dec - po_unit_dec) > Decimal("0.01"):
                     statuses.append("PRICE_VARIANCE")
                     price_issues.append(
-                        f"{inv_item.description}: invoiced unit ${inv_item.invoice_unit_price:,.2f} "
-                        f"vs PO unit ${po_unit:,.2f}"
+                        f"{inv_item.description}: invoiced unit ${inv_unit_dec:,.2f} "
+                        f"vs PO unit ${po_unit_dec:,.2f}"
                     )
 
                 inv_item.match_status = statuses[0] if statuses else "MATCHED"
             else:
+                inv_total_dec = to_decimal(inv_item.invoice_total)
                 inv_item.po_quantity = 0.0
-                inv_item.po_unit_price = 0.0
-                inv_item.po_total = 0.0
-                inv_item.variance = round(inv_item.invoice_total, 2)
+                inv_item.po_unit_price = Decimal("0.00")
+                inv_item.po_total = Decimal("0.00")
+                inv_item.variance = inv_total_dec
 
                 lower_desc = inv_item.description.lower()
                 if any(kw in lower_desc for kw in _UNSUPPORTED_KEYWORDS):
                     inv_item.match_status = "UNSUPPORTED_CHARGE"
                     unsupported_items.append(
-                        f"{inv_item.description} (${inv_item.invoice_total:,.2f})"
+                        f"{inv_item.description} (${inv_total_dec:,.2f})"
                     )
                 else:
                     inv_item.match_status = "EXTRA_LINE_ITEM"
                     extra_items.append(
-                        f"{inv_item.description} (${inv_item.invoice_total:,.2f})"
+                        f"{inv_item.description} (${inv_total_dec:,.2f})"
                     )
 
             comparisons.append(
                 {
                     "description": inv_item.description,
                     "invoiceQty": inv_item.invoice_quantity,
-                    "invoiceUnitPrice": inv_item.invoice_unit_price,
-                    "invoiceTotal": inv_item.invoice_total,
+                    "invoiceUnitPrice": to_float(inv_item.invoice_unit_price),
+                    "invoiceTotal": to_float(inv_item.invoice_total),
                     "poQty": inv_item.po_quantity,
-                    "poUnitPrice": inv_item.po_unit_price,
-                    "poTotal": inv_item.po_total,
-                    "variance": inv_item.variance,
+                    "poUnitPrice": to_float(inv_item.po_unit_price),
+                    "poTotal": to_float(inv_item.po_total),
+                    "variance": to_float(inv_item.variance),
                     "matchStatus": inv_item.match_status,
                 }
             )

@@ -67,7 +67,7 @@ class AgentSettings(BaseSettings):
     groq_timeout_seconds: float = Field(default=25.0, alias="GROQ_TIMEOUT_SECONDS")
     groq_max_retries: int = Field(default=3, alias="GROQ_MAX_RETRIES")
 
-    # Hindsight memory configuration
+    # Hindsight memory configuration (both https://api.hindsight.ai and https://api.hindsight.vectorize.io are active)
     hindsight_api_key: Optional[str] = Field(default=None, alias="HINDSIGHT_API_KEY")
     hindsight_base_url: Optional[str] = Field(
         default="https://api.hindsight.ai",

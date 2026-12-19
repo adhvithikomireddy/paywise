@@ -16,6 +16,7 @@ from app.services.po_matching_service import POMatchingService
 from app.services.risk_engine import RiskAssessment, RiskEngine
 from app.utils.exceptions import ExternalServiceError
 from app.utils.logger import get_logger
+from app.utils.money import to_float
 
 logger = get_logger(__name__)
 
@@ -164,10 +165,10 @@ class GroqAgentService:
                 "invoice_number": invoice.invoice_number,
                 "vendor_id": invoice.vendor_id,
                 "vendor_name": invoice.vendor_name,
-                "total_amount": invoice.total_amount,
+                "total_amount": to_float(invoice.total_amount),
                 "currency": invoice.currency,
                 "po_number": invoice.po_number,
-                "po_amount": invoice.po_amount,
+                "po_amount": to_float(invoice.po_amount),
                 "bank_last4": invoice.bank_last4,
                 "expected_bank_last4": invoice.expected_bank_last4,
                 "extraction_warnings": invoice.extraction_warnings,
