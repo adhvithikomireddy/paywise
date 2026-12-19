@@ -116,8 +116,11 @@ export function getCloudMatrixDemoReview(invoiceNumber = 'INV-2026-8892') {
 export function normalizeAgentResponse(raw) {
   if (!raw || typeof raw !== 'object') return null;
 
-  const aiSource = raw.ai && typeof raw.ai === 'object' ? raw.ai : raw;
-  const memSource = raw.memory && typeof raw.memory === 'object' ? raw.memory : raw;
+  const source = raw.latestAiAnalysis && typeof raw.latestAiAnalysis === 'object'
+    ? raw.latestAiAnalysis
+    : raw;
+  const aiSource = source.ai && typeof source.ai === 'object' ? source.ai : source;
+  const memSource = source.memory && typeof source.memory === 'object' ? source.memory : source;
 
   const rawRec = String(aiSource.recommendation || 'NEEDS_REVIEW').toUpperCase();
   const recommendation = VALID_RECOMMENDATIONS.has(rawRec) ? rawRec : 'NEEDS_REVIEW';
@@ -177,6 +180,9 @@ export function normalizeAgentResponse(raw) {
       explanation: aiSource.explanation || '',
       reasons: Array.isArray(aiSource.reasons) ? aiSource.reasons : [],
       memory_used: memoryUsed,
+      provider: aiSource.provider || source.provider || null,
+      model: aiSource.model || source.model || null,
+      is_fallback: Boolean(aiSource.is_fallback ?? source.is_fallback),
     },
     memory: {
       memory_influenced: memoryInfluenced,

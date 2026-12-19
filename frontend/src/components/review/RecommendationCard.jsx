@@ -79,7 +79,11 @@ export function RecommendationCard({ ai, memory, isDemo, onReanalyze, analyzing 
         <div className="flex items-center gap-2.5">
           <StatusStamp status={meta.stamp} />
           <span className="font-mono text-[11px] text-ink-subtle">
-            {isDemo ? 'Simulated Groq' : 'Live Groq'}
+            {isDemo
+              ? 'Simulated Groq'
+              : ai.is_fallback
+              ? 'Deterministic Fallback'
+              : 'Live Groq'}
           </span>
         </div>
 

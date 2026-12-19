@@ -3,8 +3,10 @@ import { SectionHeading } from '../common/SectionHeading';
 
 const STATUS_BUCKETS = [
   { key: 'APPROVED', label: 'Approved / Paid', stroke: 'bg-status-approve' },
+  { key: 'MATCHED', label: 'Matched (Clean PO)', stroke: 'bg-status-approve/70' },
   { key: 'APPROVE', label: 'AI Recommend Approve', stroke: 'bg-accent/70' },
   { key: 'NEEDS_REVIEW', label: 'Needs Review', stroke: 'bg-status-review' },
+  { key: 'NEEDS_MORE_INFORMATION', label: 'Needs More Info', stroke: 'bg-status-review/70' },
   { key: 'HOLD', label: 'On Hold', stroke: 'bg-status-hold' },
   { key: 'REJECTED', label: 'Rejected', stroke: 'bg-status-neutral' },
 ];

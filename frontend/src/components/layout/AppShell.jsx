@@ -25,7 +25,7 @@ export function AppShell({ children }) {
         <div
           role="status"
           className={classNames(
-            'fixed bottom-5 right-5 z-50 max-w-sm rounded-md border border-l-4 bg-paper-card px-4 py-3 text-[13px] text-ink shadow-popover transition-all duration-150',
+            'fixed top-16 right-5 z-50 max-w-sm rounded-md border border-l-4 bg-paper-card px-4 py-3 text-[13px] text-ink shadow-popover transition-all duration-150',
             toast.tone === 'success'
               ? 'border-rule-strong border-l-status-approve'
               : toast.tone === 'error'

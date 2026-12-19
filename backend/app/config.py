@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     price_tolerance_pct: float = Field(default=2.0, ge=0.0)
     quantity_tolerance_pct: float = Field(default=0.0, ge=0.0)
     amount_tolerance_pct: float = Field(default=1.0, ge=0.0)
+    risk_low_max: int = Field(default=30, ge=0, le=98)
+    risk_medium_max: int = Field(default=60, ge=1, le=99)
+    default_approval_threshold: float = Field(default=10000.0, ge=0.0)
 
     @property
     def cors_origin_list(self) -> List[str]:

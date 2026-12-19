@@ -3,7 +3,7 @@ import { DEMO_ACTIVITY_SERIES } from '../../data/dashboard';
 import { formatCompactCurrency } from '../../utils/formatters';
 import { SectionHeading } from '../common/SectionHeading';
 
-export function InvoiceActivityChart() {
+export function InvoiceActivityChart({ isDemo = true }) {
   const [hoveredIdx, setHoveredIdx] = useState(null);
 
   const series = DEMO_ACTIVITY_SERIES;
@@ -42,7 +42,11 @@ export function InvoiceActivityChart() {
     <section aria-label="Invoice processing activity" className="py-2">
       <SectionHeading
         title="Monthly invoice flow"
-        subtitle="Cleared volume vs. exceptions caught over the last six cycles"
+        subtitle={
+          isDemo
+            ? 'Cleared volume vs. exceptions caught over the last six cycles'
+            : 'Illustrative six-cycle trend (no live time-series endpoint exposed by backend)'
+        }
         action={
           <div className="min-h-[20px] font-mono text-[12px] tabular-nums text-ink-muted">
             {hovered ? (

@@ -10,7 +10,7 @@ export function AttentionRequiredList({ invoices }) {
 
   // Sorted by amount at risk descending as specified in the Ledger design
   const flagged = invoices
-    .filter((i) => ['HOLD', 'NEEDS_REVIEW'].includes(i.status))
+    .filter((i) => ['HOLD', 'NEEDS_REVIEW', 'NEEDS_MORE_INFORMATION'].includes(i.status))
     .sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))
     .slice(0, 5);
 

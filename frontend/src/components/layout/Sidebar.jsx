@@ -31,10 +31,8 @@ const SECONDARY_NAV = [
 ];
 
 export function Sidebar({ open, onClose }) {
-  const { invoices, dataMode, setDataMode } = useAppState();
-  const flaggedCount = invoices.filter((i) =>
-    ['HOLD', 'NEEDS_REVIEW'].includes(i.status)
-  ).length;
+  const { openExceptionCount, dataMode, setDataMode } = useAppState();
+  const flaggedCount = openExceptionCount;
 
   const navContent = (
     <div className="flex h-full flex-col bg-paper text-ink">

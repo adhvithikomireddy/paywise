@@ -84,8 +84,91 @@ export function VendorsPage() {
     }
   }, [dataMode, selectedVendor?.id]);
 
-  const activeVendor =
-    dataMode === 'live' && liveHistory ? { ...selectedVendor, ...liveHistory } : selectedVendor;
+  useEffect(() => {
+    if (vendors.length > 0 && !vendors.some((v) => v.id === selectedId)) {
+      setSelectedId(vendors[0].id);
+    }
+  }, [vendors, selectedId]);
+
+  const activeVendor = useMemo(() => {
+    if (dataMode !== 'live' || !liveHistory) return selectedVendor;
+    const v = liveHistory.vendor || {};
+    const risk = liveHistory.riskInfo || {};
+    const prevInvoices = Array.isArray(liveHistory.previousInvoices)
+      ? liveHistory.previousInvoices
+      : [];
+    const prevExceptions = Array.isArray(liveHistory.previousExceptions)
+      ? liveHistory.previousExceptions
+      : [];
+    const resolutions = Array.isArray(liveHistory.historicalResolutions)
+      ? liveHistory.historicalResolutions
+      : [];
+    const recurring = Array.isArray(liveHistory.recurringDiscrepancies)
+      ? liveHistory.recurringDiscrepancies
+      : [];
+
+    const avgRisk = Number(risk.averageRiskScore) || 0;
+    const riskTier = avgRisk > 60 ? 'HIGH' : avgRisk > 30 ? 'MEDIUM' : 'LOW';
+    const totalInvoices = Number(risk.totalInvoices ?? prevInvoices.length);
+    const totalExceptions = Number(risk.totalExceptions ?? prevExceptions.length);
+    const ytdSpend = prevInvoices
+      .filter((inv) => inv.status !== 'REJECTED')
+      .reduce((sum, inv) => sum + (Number(inv.amount) || 0), 0);
+    const approvedCount = prevInvoices.filter((inv) =>
+      ['APPROVED', 'MATCHED'].includes(inv.status)
+    ).length;
+
+    const history = prevInvoices.map((inv) => ({
+      id: inv.id,
+      invoiceId: inv.id,
+      invoiceNumber: inv.invoiceNumber,
+      date: inv.invoiceDate || inv.extractedAt,
+      amount: inv.amount,
+      status: inv.status,
+      note: inv.exceptionSummary || inv.exceptionCategory || 'Matched PO controls',
+    }));
+
+    const memoryIssues = [
+      ...resolutions.map((res) => ({
+        title: `${res.exceptionCategory || 'Resolution'} · ${res.invoiceNumber || ''} (${res.decision})`,
+        severity: res.decision === 'rejected' ? 'HIGH' : 'MEDIUM',
+        date: res.createdAt,
+        resolution: res.resolutionNotes || res.actualCause || res.verificationStatus,
+      })),
+      ...prevExceptions
+        .filter((exc) => !resolutions.some((r) => r.exceptionId === exc.id))
+        .map((exc) => ({
+          title: `${exc.exceptionCategory || 'Exception'} · ${exc.invoiceNumber || ''}`,
+          severity: exc.exceptionSeverity || 'MEDIUM',
+          date: exc.createdAt,
+          resolution: exc.exceptionSummary || 'Open exception awaiting review.',
+        })),
+    ];
+
+    const recurringText =
+      recurring.length > 0
+        ? `Recurring issues: ${recurring.map((r) => `${r.category} (${r.count})`).join(', ')}.`
+        : 'No recurring discrepancies recorded.';
+
+    return {
+      ...selectedVendor,
+      id: v.id || selectedVendor?.id,
+      name: v.vendorName || selectedVendor?.name,
+      code: v.vendorCode || selectedVendor?.code,
+      paymentTerms: v.paymentTerms || selectedVendor?.paymentTerms || '—',
+      bankLast4: v.bankAccountLast4 || selectedVendor?.bankLast4 || '—',
+      location: v.address || 'Live Backend',
+      riskTier,
+      status: riskTier === 'HIGH' ? 'HOLD_ALERT' : riskTier === 'MEDIUM' ? 'WATCHLIST' : 'ACTIVE',
+      ytdSpend,
+      previousIssuesCount: totalExceptions,
+      onTimePaymentRate: totalInvoices > 0 ? Math.round((approvedCount / totalInvoices) * 100) : 100,
+      avgApprovalDays: '—',
+      recentNotes: `Avg risk score ${avgRisk}/100 across ${totalInvoices} invoice(s). ${recurringText}`,
+      memoryIssues,
+      history,
+    };
+  }, [dataMode, liveHistory, selectedVendor]);
 
   const historyRows = useMemo(() => {
     const raw = activeVendor?.history || [];
@@ -168,13 +251,13 @@ export function VendorsPage() {
       label: '',
       align: 'right',
       render: (row) => {
-        const matched = invoices.find((i) => i.invoiceNumber === row.invoiceNumber);
-        return matched ? (
+        const targetId = row.invoiceId || invoices.find((i) => i.invoiceNumber === row.invoiceNumber)?.id;
+        return targetId ? (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              navigate(`/review/${matched.id}`);
+              navigate(`/review/${targetId}`);
             }}
             className="text-xs font-medium text-accent opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 hover:underline underline-offset-4"
           >
@@ -415,13 +498,13 @@ export function VendorsPage() {
                 <DataTable
                   columns={historyColumns}
                   rows={historyRows}
-                  rowKey={(r) => r.invoiceNumber}
+                  rowKey={(r) => r.id || `${r.invoiceNumber}-${r.date}-${r.amount}`}
                   sortBy={historySortBy}
                   sortDir={historySortDir}
                   onSort={toggleHistorySort}
                   onRowClick={(row) => {
-                    const matched = invoices.find((i) => i.invoiceNumber === row.invoiceNumber);
-                    if (matched) navigate(`/review/${matched.id}`);
+                    const targetId = row.invoiceId || invoices.find((i) => i.invoiceNumber === row.invoiceNumber)?.id;
+                    if (targetId) navigate(`/review/${targetId}`);
                   }}
                   emptyState={
                     <EmptyState

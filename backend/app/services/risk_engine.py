@@ -7,7 +7,8 @@ Methodology:
   differences).
 - Historical vendor risk is computed strictly from persisted SQLite resolutions
   (prior rejections or recurring discrepancies), never fabricated.
-- Thresholds: LOW (0-34), MEDIUM (35-69), HIGH (70-100).
+- Thresholds: configured via RISK_LOW_MAX (default 30) and RISK_MEDIUM_MAX
+  (default 60): LOW (0-30), MEDIUM (31-60), HIGH (61-100).
 """
 
 from dataclasses import dataclass, field
@@ -16,6 +17,7 @@ from typing import Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.models.exception import InvoiceException
 from app.models.invoice import Invoice
 from app.models.resolution import Resolution
@@ -135,9 +137,10 @@ class RiskEngine:
             findings.append("[POLICY] High-value invoice (>= $25,000) with open discrepancy (+10 pts)")
 
         bounded_score = max(0, min(100, score))
-        if bounded_score >= 70:
+        settings = get_settings()
+        if bounded_score > settings.risk_medium_max:
             level = "HIGH"
-        elif bounded_score >= 35:
+        elif bounded_score > settings.risk_low_max:
             level = "MEDIUM"
         else:
             level = "LOW"

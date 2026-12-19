@@ -10,8 +10,15 @@ export function PoComparisonTable({ invoice }) {
       ? (Number(invoice.amount) || 0) - Number(poAmount)
       : Number(invoice.amount) || 0;
 
-  const varianceCount = lineItems.filter((li) => li.matchStatus === 'VARIANCE').length;
-  const unmatchedCount = lineItems.filter((li) => li.matchStatus === 'UNMATCHED').length;
+  const UNMATCHED_STATUSES = new Set(['UNMATCHED', 'UNSUPPORTED_CHARGE', 'EXTRA_LINE_ITEM']);
+  const VARIANCE_STATUSES = new Set(['VARIANCE', 'PRICE_VARIANCE', 'QUANTITY_VARIANCE']);
+
+  const varianceCount = lineItems.filter((li) =>
+    VARIANCE_STATUSES.has(String(li.matchStatus || '').toUpperCase())
+  ).length;
+  const unmatchedCount = lineItems.filter((li) =>
+    UNMATCHED_STATUSES.has(String(li.matchStatus || '').toUpperCase())
+  ).length;
   const hasLineDiscrepancy = varianceCount > 0 || unmatchedCount > 0 || totalVariance !== 0;
   const hasControlException = Boolean(invoice.exceptionSummary) && !hasLineDiscrepancy;
 
@@ -78,8 +85,11 @@ export function PoComparisonTable({ invoice }) {
         {hasLineDiscrepancy ? (
           <div className="border-l-2 border-l-status-hold bg-status-hold-bg/60 px-3.5 py-2.5 text-[13px] text-ink">
             <span className="font-semibold text-status-hold">
-              {varianceCount + unmatchedCount} line item
-              {varianceCount + unmatchedCount === 1 ? '' : 's'} out of tolerance:{' '}
+              {varianceCount + unmatchedCount > 0
+                ? `${varianceCount + unmatchedCount} line item${
+                    varianceCount + unmatchedCount === 1 ? '' : 's'
+                  } out of tolerance: `
+                : 'Total variance out of tolerance: '}
             </span>
             <span className="text-ink-muted">
               {invoice.exceptionSummary ||
@@ -124,8 +134,9 @@ export function PoComparisonTable({ invoice }) {
               </tr>
             ) : (
               lineItems.map((li) => {
-                const isMatched = li.matchStatus === 'MATCHED';
-                const isUnmatched = li.matchStatus === 'UNMATCHED';
+                const normalizedStatus = String(li.matchStatus || '').toUpperCase();
+                const isMatched = normalizedStatus === 'MATCHED';
+                const isUnmatched = UNMATCHED_STATUSES.has(normalizedStatus);
                 const hasDiff = !isMatched || (li.variance && li.variance !== 0);
 
                 return (

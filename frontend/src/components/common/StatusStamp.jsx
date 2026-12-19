@@ -18,12 +18,18 @@ const BAR_CLASSES = {
 const STATUS_TONE_MAP = {
   APPROVE: 'approve',
   APPROVED: 'approve',
+  RESOLVED: 'approve',
   VERIFIED: 'approve',
   MATCHED: 'approve',
   ACTIVE: 'approve',
+  OPEN: 'hold',
+  UNDER_REVIEW: 'review',
   NEEDS_REVIEW: 'review',
+  NEEDS_MORE_INFORMATION: 'review',
   WATCHLIST: 'review',
   VARIANCE: 'review',
+  PRICE_VARIANCE: 'review',
+  QUANTITY_VARIANCE: 'review',
   LOW: 'approve',
   MEDIUM: 'review',
   HIGH: 'hold',
@@ -31,13 +37,20 @@ const STATUS_TONE_MAP = {
   HOLD: 'hold',
   HOLD_ALERT: 'hold',
   UNMATCHED: 'hold',
+  UNSUPPORTED_CHARGE: 'hold',
+  EXTRA_LINE_ITEM: 'hold',
+  PENDING: 'neutral',
   REJECTED: 'neutral',
 };
 
 const STATUS_LABELS = {
   APPROVE: 'Approve Rec.',
   APPROVED: 'Approved',
+  RESOLVED: 'Resolved',
+  OPEN: 'Open',
+  UNDER_REVIEW: 'Under Review',
   NEEDS_REVIEW: 'Needs Review',
+  NEEDS_MORE_INFORMATION: 'Needs More Info',
   HOLD: 'Hold',
   REJECTED: 'Rejected',
   VERIFIED: 'Verified',
@@ -46,7 +59,12 @@ const STATUS_LABELS = {
   HOLD_ALERT: 'Hold Alert',
   MATCHED: 'Matched',
   VARIANCE: 'Variance',
+  PRICE_VARIANCE: 'Price Variance',
+  QUANTITY_VARIANCE: 'Qty Variance',
   UNMATCHED: 'Unmatched',
+  UNSUPPORTED_CHARGE: 'Unsupported Charge',
+  EXTRA_LINE_ITEM: 'Extra Line Item',
+  PENDING: 'Pending',
 };
 
 export function StatusStamp({

@@ -57,6 +57,8 @@ def client(db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 
     from app.config import get_settings
 
+    # Avoid calling init_db() against the default backend/paywise.db during TestClient lifespan.
+    monkeypatch.setattr("app.main.init_db", lambda: None)
     get_settings.cache_clear()
 
     def _override_get_db() -> Generator[Session, None, None]:

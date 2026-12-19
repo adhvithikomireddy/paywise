@@ -16,7 +16,7 @@ const TABS = [
 ];
 
 export function MemoryInsightsPage() {
-  const { resolutionLogs } = useAppState();
+  const { resolutionLogs, dataMode } = useAppState();
   const [activeTab, setActiveTab] = useState('influence');
   const stats = DEMO_MEMORY_INSIGHTS.summaryStats;
 
@@ -73,6 +73,16 @@ export function MemoryInsightsPage() {
         title="Hindsight Memory"
         subtitle="How verified human decisions accumulate across vendor memory banks and alter subsequent risk scores."
       />
+
+      {dataMode === 'live' && (
+        <div className="border-l-2 border-l-status-review bg-status-review-bg/50 px-4 py-3 text-[13px] text-ink">
+          <span className="font-semibold text-status-review">Illustrative examples shown: </span>
+          <span className="text-ink-muted">
+            The backend does not expose a global memory-insights feed yet. Live vendor-specific
+            memories are loaded on the Vendors and AI Review pages; session resolutions are counted below.
+          </span>
+        </div>
+      )}
 
       {/* Ledger Summary Strip */}
       <StatStrip className="lg:grid-cols-5">

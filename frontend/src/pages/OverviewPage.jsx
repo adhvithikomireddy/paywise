@@ -16,12 +16,12 @@ import { formatCurrency, formatDate } from '../utils/formatters';
 
 export function OverviewPage() {
   const navigate = useNavigate();
-  const { invoices, aiActivity, metrics } = useAppState();
+  const { invoices, aiActivity, metrics, dataMode } = useAppState();
 
   const amountAtRisk = useMemo(
     () =>
       invoices
-        .filter((i) => ['HOLD', 'NEEDS_REVIEW'].includes(i.status))
+        .filter((i) => ['HOLD', 'NEEDS_REVIEW', 'NEEDS_MORE_INFORMATION'].includes(i.status))
         .reduce((sum, i) => sum + (Number(i.amount) || 0), 0),
     [invoices]
   );
@@ -145,14 +145,14 @@ export function OverviewPage() {
           <Stat
             label="Invoices in cycle"
             value={metrics.totalInvoices}
-            delta="+12% vs November"
-            deltaTone="approve"
+            delta={dataMode === 'live' ? 'Synced from FastAPI backend' : '+12% vs November'}
+            deltaTone={dataMode === 'live' ? undefined : 'approve'}
           />
         </StatStrip>
       </section>
 
       {/* Full-width Minimal Activity Chart directly on Paper */}
-      <InvoiceActivityChart />
+      <InvoiceActivityChart isDemo={dataMode !== 'live'} />
 
       {/* Needs Your Attention (sorted by amount at risk) */}
       <AttentionRequiredList invoices={invoices} />

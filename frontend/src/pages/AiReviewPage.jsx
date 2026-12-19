@@ -75,7 +75,7 @@ export function AiReviewPage() {
         const invRes = await fetchInvoiceById(resolvedId, 'live');
         setLiveInvoice(invRes.item);
 
-        if (invRes.item?.recommendation || invRes.item?.ai) {
+        if (invRes.item?.latestAiAnalysis || invRes.item?.recommendation || invRes.item?.ai) {
           setLiveAnalysis(normalizeAgentResponse(invRes.item));
         } else {
           setLiveAnalysis(null);
@@ -164,7 +164,13 @@ export function AiReviewPage() {
       const res = await analyzeInvoiceWithAgent({ invoice_id: idToAnalyze }, dataMode);
       if (dataMode === 'live') {
         setLiveAnalysis(res.data);
-        showToast('Live Groq + Hindsight analysis completed.', 'success');
+        if (res.data?.ai?.is_fallback) {
+          showToast('Analysis completed using deterministic fallback (Groq unavailable).', 'info');
+        } else if (res.data?.memory?.memory_influenced) {
+          showToast('Live Groq + Hindsight analysis completed.', 'success');
+        } else {
+          showToast('Live Groq analysis completed (no prior Hindsight memories applied).', 'success');
+        }
       } else {
         setReviews((prev) => ({
           ...prev,

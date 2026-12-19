@@ -14,11 +14,15 @@ import { formatCurrency, formatDate, classNames } from '../utils/formatters';
 const STATUS_CHIPS = [
   { key: 'OPEN_ONLY', label: 'Open Queue' },
   { key: 'ALL', label: 'All History' },
+  { key: 'OPEN', label: 'Open' },
   { key: 'HOLD', label: 'Hold' },
   { key: 'NEEDS_REVIEW', label: 'Needs Review' },
-  { key: 'APPROVED', label: 'Approved' },
+  { key: 'NEEDS_MORE_INFORMATION', label: 'Needs More Info' },
+  { key: 'APPROVED', label: 'Approved / Resolved' },
   { key: 'REJECTED', label: 'Rejected' },
 ];
+
+const OPEN_STATUSES = ['OPEN', 'UNDER_REVIEW', 'NEEDS_MORE_INFORMATION', 'HOLD', 'NEEDS_REVIEW'];
 
 export function ExceptionsPage() {
   const navigate = useNavigate();
@@ -79,12 +83,15 @@ export function ExceptionsPage() {
         const sev = (item.exceptionSeverity || item.riskLevel || 'MEDIUM').toUpperCase();
         const matchesSeverity = severityFilter === 'ALL' || sev === severityFilter;
 
+        const itemStatus = String(item.status || '').toUpperCase();
         const matchesStatus =
           statusFilter === 'ALL'
             ? true
             : statusFilter === 'OPEN_ONLY'
-            ? ['HOLD', 'NEEDS_REVIEW'].includes(item.status)
-            : item.status === statusFilter;
+            ? OPEN_STATUSES.includes(itemStatus)
+            : statusFilter === 'APPROVED'
+            ? ['APPROVED', 'RESOLVED'].includes(itemStatus)
+            : itemStatus === statusFilter;
 
         const matchesVendor = vendorFilter === 'ALL' || item.vendorName === vendorFilter;
         const matchesSearch =
@@ -363,7 +370,7 @@ export function ExceptionsPage() {
           sortBy={sortBy}
           sortDir={sortDir}
           onSort={toggleSort}
-          onRowClick={(item) => navigate(`/review/${item.id}`)}
+          onRowClick={(item) => navigate(`/review/${item.invoiceId || item.id}`)}
           emptyState={
             <EmptyState
               icon={ShieldAlert}
